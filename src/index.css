@@ -165,7 +165,98 @@ button:disabled:hover {
 }
 
 .empty {
-  border-style: dashed;
+  border-style: solid;
+}
+
+.guide {
+  max-width: 760px;
+}
+
+.guide h2,
+.guide h3 {
+  margin: 0 0 8px;
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 600;
+}
+
+.guide h3 {
+  margin-top: 20px;
+}
+
+.guide p,
+.guide li {
+  margin: 0;
+  color: var(--muted);
+}
+
+.guide p {
+  max-width: 62ch;
+}
+
+.guide ul {
+  margin: 8px 0 0;
+  padding-left: 18px;
+}
+
+.guide li + li {
+  margin-top: 6px;
+}
+
+.guide code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  color: var(--text);
+}
+
+.steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.steps li {
+  border: 1px solid var(--line);
+  padding: 12px;
+}
+
+.steps span {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.guide-dialog {
+  width: min(720px, calc(100% - 32px));
+  max-height: min(640px, calc(100% - 32px));
+  margin: auto;
+  padding: 16px 20px 20px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  overflow: auto;
+}
+
+.guide-dialog::backdrop {
+  background: rgba(20, 20, 20, 0.45);
+}
+
+.guide-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.guide-bar h2 {
+  margin: 0;
+  font-size: 16px;
+  line-height: 22px;
 }
 
 .empty h2,
@@ -239,5 +330,13 @@ button:disabled:hover {
 
   .stage {
     margin: 8px;
+  }
+
+  .empty {
+    padding: 16px;
+  }
+
+  .steps {
+    grid-template-columns: 1fr;
   }
 }

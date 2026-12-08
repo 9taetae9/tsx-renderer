@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { compileCanvas } from "./compile";
 import { buildInteractiveHtml, CANVAS_DOCUMENT_STYLE, downloadHtmlFile, htmlDownloadName } from "./export-html";
+import { GuideBody } from "./guide";
 import sampleSource from "./sample.canvas.tsx?raw";
 
 type Frame = {
@@ -67,6 +68,8 @@ export function App() {
   const [runtimeError, setRuntimeError] = useState<string | null>(null);
   const [actionNote, setActionNote] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
+  const guideRef = useRef<HTMLDialogElement>(null);
   const [themeKind, setThemeKind] = useState(systemKind);
   const inputRef = useRef<HTMLInputElement>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
@@ -95,6 +98,13 @@ export function App() {
       cancelled = true;
     };
   }, []);
+
+  useEffect(() => {
+    const dialog = guideRef.current;
+    if (!dialog) return;
+    if (guideOpen && !dialog.open) dialog.showModal();
+    if (!guideOpen && dialog.open) dialog.close();
+  }, [guideOpen]);
 
   useEffect(() => {
     const media = window.matchMedia("(prefers-color-scheme: light)");
@@ -237,9 +247,12 @@ export function App() {
       <header className="top">
         <div>
           <h1>캔버스 렌더러</h1>
-          <p>.canvas.tsx 파일을 이 브라우저에서 그립니다. 파일은 서버로 전송되지 않습니다.</p>
+          <p>.canvas.tsx 파일을 서버로 보내지 않고 이 브라우저에서 그립니다.</p>
         </div>
         <div className="toolbar">
+          <button type="button" onClick={() => setGuideOpen(true)}>
+            사용 안내
+          </button>
           <button type="button" className="primary" onClick={() => void openSource("sample.canvas.tsx", sampleSource)}>
             샘플 열기
           </button>
@@ -294,13 +307,26 @@ export function App() {
           />
         ) : (
           <section className="empty">
-            <h2>{boot ? "열린 캔버스가 없습니다" : "미리보기를 준비하는 중"}</h2>
-            <p>.canvas.tsx 또는 .tsx 파일을 놓거나, 샘플을 여세요.</p>
+            {boot ? <GuideBody /> : <h2>미리보기를 준비하는 중</h2>}
           </section>
         )}
       </main>
       {actionNote ? <p className="action">{actionNote}</p> : null}
       {dragging ? <div className="dragover">파일을 놓으면 현재 캔버스가 바뀝니다</div> : null}
+      <dialog
+        ref={guideRef}
+        className="guide-dialog"
+        aria-labelledby="guide-title"
+        onClose={() => setGuideOpen(false)}
+      >
+        <div className="guide-bar">
+          <h2 id="guide-title">사용 안내</h2>
+          <button type="button" onClick={() => setGuideOpen(false)}>
+            닫기
+          </button>
+        </div>
+        <GuideBody showTitle={false} />
+      </dialog>
     </div>
   );
 }
