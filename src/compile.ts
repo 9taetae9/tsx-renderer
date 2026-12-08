@@ -1,5 +1,6 @@
 import { init, parse } from "es-module-lexer";
 import { transform } from "sucrase";
+import { compileText, type Locale } from "./locale";
 
 export class CompileError extends Error {
   constructor(message: string) {
@@ -39,10 +40,11 @@ function formatTransformError(error: unknown, filename: string): CompileError {
   return new CompileError(`${filename}\n${cleaned}`);
 }
 
-export async function compileCanvas(source: string, filename: string): Promise<string> {
+export async function compileCanvas(source: string, filename: string, locale: Locale = "en"): Promise<string> {
+  const text = compileText(locale);
   const stripped = source.replace(/^\uFEFF/, "");
   if (stripped.trim().length === 0) {
-    throw new CompileError(`${filename}\n파일이 비어 있습니다.`);
+    throw new CompileError(`${filename}\n${text.empty}`);
   }
 
   let javascript: string;
@@ -64,23 +66,19 @@ export async function compileCanvas(source: string, filename: string): Promise<s
     [imports, exports] = parse(javascript, filename);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    throw new CompileError(`${filename}\n모듈 구문을 분석하지 못했습니다.\n${message}`);
+    throw new CompileError(`${filename}\n${text.parse}\n${message}`);
   }
 
   for (const item of imports) {
     if (item.d >= 0 || item.n == null) {
-      throw new CompileError(`${filename}\n동적 import는 사용할 수 없습니다.`);
+      throw new CompileError(`${filename}\n${text.dynamic}`);
     }
     if (!ALLOWED_MODULES.has(item.n)) {
-      throw new CompileError(
-        `${filename}\n허용되지 않는 import입니다: "${item.n}". cursor/canvas, react, react-dom/server만 가져올 수 있습니다.`,
-      );
+      throw new CompileError(`${filename}\n${text.deniedImport(item.n)}`);
     }
   }
   if (!exports.some((item) => item.n === "default") && !declaresApp(javascript)) {
-    throw new CompileError(
-      `${filename}\n기본 내보내기(default export)가 없습니다. export default를 두거나, 화면에 그릴 컴포넌트 이름을 App으로 두세요.`,
-    );
+    throw new CompileError(`${filename}\n${text.noDefault}`);
   }
 
   let commonjs: string;
@@ -94,6 +92,11 @@ export async function compileCanvas(source: string, filename: string): Promise<s
   }
 
   const sourceName = filename.replace(/[\r\n*]/g, " ").trim() || "canvas.tsx";
+  const badModule = JSON.stringify(text.badModule);
+  const badModuleTail = JSON.stringify(text.badModuleTail);
+  const missingPrefix = JSON.stringify(text.missingExportPrefix);
+  const missingSuffix = JSON.stringify(text.missingExportSuffix);
+  const noDefault = JSON.stringify(text.noDefault);
   const body = `"use strict";
 const exports = {};
 const module = { exports };
@@ -122,14 +125,14 @@ function require(id) {
     };
   }
   if (id !== "cursor/canvas") {
-    throw new Error("허용되지 않는 모듈입니다: " + JSON.stringify(String(id)) + ". cursor/canvas, react, react-dom/server만 가져올 수 있습니다.");
+    throw new Error(${badModule} + JSON.stringify(String(id)) + ${badModuleTail});
   }
   return new Proxy(sdk, {
     get(target, prop, receiver) {
       if (prop === "__esModule") return true;
       if (typeof prop === "symbol") return Reflect.get(target, prop, receiver);
       if (Object.prototype.hasOwnProperty.call(target, prop)) return target[prop];
-      throw new Error('cursor/canvas에 "' + String(prop) + '" 내보내기가 없습니다.');
+      throw new Error(${missingPrefix} + String(prop) + ${missingSuffix});
     },
     has(target, prop) {
       return prop === "__esModule" || prop in target;
@@ -141,7 +144,7 @@ const __canvas_default = module.exports.default != null
   ? module.exports.default
   : (typeof App === "function" ? App : null);
 if (__canvas_default == null) {
-  throw new Error("기본 내보내기(default export)가 없습니다. export default를 두거나, 화면에 그릴 컴포넌트 이름을 App으로 두세요.");
+  throw new Error(${noDefault});
 }
 return __canvas_default;
 //# sourceURL=${sourceName}

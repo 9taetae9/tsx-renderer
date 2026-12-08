@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { compileCanvas } from "./compile";
 import { buildInteractiveHtml, CANVAS_DOCUMENT_STYLE, downloadHtmlFile, htmlDownloadName } from "./export-html";
 import { GuideBody } from "./guide";
-import sampleSource from "./sample.canvas.tsx?raw";
+import { copy, readLocale, writeLocale, type Copy, type Locale } from "./locale";
+import sampleEn from "./sample.canvas.tsx?raw";
+import sampleKo from "./sample.ko.canvas.tsx?raw";
 
 type Frame = {
   key: number;
@@ -41,22 +43,24 @@ function writeState(filename: string, key: string, value: unknown) {
   localStorage.setItem(storageKey(filename), JSON.stringify(next));
 }
 
-function formatAction(action: CanvasAction): string {
-  if (action.type === "openAgent") return `캔버스가 동작을 요청했습니다: 에이전트 열기 (${action.agentId ?? ""})`;
-  if (action.type === "openFile") return `캔버스가 동작을 요청했습니다: 파일 열기 (${action.path ?? ""})`;
-  if (action.type === "newComposerChat") {
-    return `캔버스가 동작을 요청했습니다: 새 채팅${action.userPrompt ? ` — ${action.userPrompt}` : ""}`;
-  }
-  return "캔버스가 동작을 요청했습니다.";
+function formatAction(action: CanvasAction, text: Copy): string {
+  if (action.type === "openAgent") return text.actionAgent(action.agentId ?? "");
+  if (action.type === "openFile") return text.actionFile(action.path ?? "");
+  if (action.type === "newComposerChat") return text.actionChat(action.userPrompt);
+  return text.actionOther;
 }
 
 function systemKind(): "light" | "dark" {
   return window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
 }
 
-function srcDoc(boot: string): string {
+function srcDoc(boot: string, locale: Locale): string {
   const script = boot.replace(/<\/script/gi, "<\\/script");
-  return `<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><style>${CANVAS_DOCUMENT_STYLE}</style></head><body><div id="root"></div><script>${script}</script></body></html>`;
+  return `<!DOCTYPE html><html lang="${locale}"><head><meta charset="utf-8"><style>${CANVAS_DOCUMENT_STYLE}</style></head><body><div id="root"></div><script>${script}</script></body></html>`;
+}
+
+function sampleSource(locale: Locale): string {
+  return locale === "ko" ? sampleKo : sampleEn;
 }
 
 export function App() {
@@ -69,6 +73,7 @@ export function App() {
   const [actionNote, setActionNote] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [locale, setLocale] = useState<Locale>(readLocale);
   const guideRef = useRef<HTMLDialogElement>(null);
   const [themeKind, setThemeKind] = useState(systemKind);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -78,14 +83,18 @@ export function App() {
   const requestRef = useRef(0);
   const postedKey = useRef<number | null>(null);
   const nextKey = useRef(1);
+  const localeRef = useRef(locale);
+  const sourceRef = useRef<{ name: string; source: string; kind: "sample" | "file" } | null>(null);
+  const text = copy[locale];
   frameRef.current = frame;
   themeRef.current = themeKind;
+  localeRef.current = locale;
 
   useEffect(() => {
     let cancelled = false;
     fetch("/sandbox-boot.js")
       .then((response) => {
-        if (!response.ok) throw new Error("미리보기 런타임을 불러오지 못했습니다.");
+        if (!response.ok) throw new Error(copy[localeRef.current].bootError);
         return response.text();
       })
       .then((text) => {
@@ -142,6 +151,7 @@ export function App() {
             code: current.code,
             filename: current.filename,
             themeKind: themeRef.current,
+            locale: localeRef.current,
             state: readState(current.filename),
             generation: current.key,
           },
@@ -151,7 +161,7 @@ export function App() {
       }
       if (data.type === "runtime-error") {
         const stack = data.stack ? `\n${data.stack}` : "";
-        setRuntimeError(`${data.message ?? "런타임 오류"}${stack}`);
+        setRuntimeError(`${data.message ?? copy[localeRef.current].runtimeFallback}${stack}`);
         return;
       }
       if (data.type === "rendered") {
@@ -163,19 +173,20 @@ export function App() {
         return;
       }
       if (data.type === "action" && data.action) {
-        setActionNote(formatAction(data.action));
+        setActionNote(formatAction(data.action, copy[localeRef.current]));
       }
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
   }, []);
 
-  async function openSource(name: string, source: string) {
+  async function openSource(name: string, source: string, kind: "sample" | "file" = "file") {
     const requestId = ++requestRef.current;
+    sourceRef.current = { name, source, kind };
     setFilename(name);
     setActionNote(null);
     try {
-      const code = await compileCanvas(source, name);
+      const code = await compileCanvas(source, name, localeRef.current);
       if (requestId !== requestRef.current) return;
       setCompileError(null);
       setRuntimeError(null);
@@ -190,6 +201,19 @@ export function App() {
     }
   }
 
+  useEffect(() => {
+    writeLocale(locale);
+    document.documentElement.lang = locale;
+    document.title = text.pageTitle;
+    const meta = document.querySelector('meta[name="description"]');
+    if (meta) meta.setAttribute("content", text.pageDescription);
+    const current = sourceRef.current;
+    if (!current) return;
+    const source = current.kind === "sample" ? sampleSource(locale) : current.source;
+    const name = current.kind === "sample" ? "sample.canvas.tsx" : current.name;
+    void openSource(name, source, current.kind);
+  }, [locale]);
+
   function saveHtml() {
     if (!frame || !boot || compileError || runtimeError) return;
     const html = buildInteractiveHtml({
@@ -197,6 +221,7 @@ export function App() {
       code: frame.code,
       filename: frame.filename,
       themeKind,
+      locale,
       state: readState(frame.filename),
     });
     downloadHtmlFile(htmlDownloadName(frame.filename), html);
@@ -205,7 +230,7 @@ export function App() {
   function readFile(file: File) {
     if (!file.name.toLowerCase().endsWith(".tsx")) {
       setFilename(file.name);
-      setCompileError(`${file.name}\n.canvas.tsx 또는 .tsx 파일만 열 수 있습니다.`);
+      setCompileError(text.wrongType(file.name));
       setRuntimeError(null);
       setFrame(null);
       setActionNote(null);
@@ -240,32 +265,44 @@ export function App() {
   }, []);
 
   const error = compileError ?? runtimeError;
-  const errorTitle = compileError ? "컴파일 오류" : "런타임 오류";
+  const errorTitle = compileError ? text.compileError : text.runtimeError;
 
   return (
     <div className="app">
       <header className="top">
         <div>
-          <h1>캔버스 렌더러</h1>
-          <p>.canvas.tsx 파일을 서버로 보내지 않고 이 브라우저에서 그립니다.</p>
+          <h1>{text.title}</h1>
+          <p>{text.subtitle}</p>
         </div>
         <div className="toolbar">
+          <div className="lang" role="group" aria-label="Language">
+            <button type="button" aria-pressed={locale === "en"} onClick={() => setLocale("en")}>
+              EN
+            </button>
+            <button type="button" aria-pressed={locale === "ko"} onClick={() => setLocale("ko")}>
+              KO
+            </button>
+          </div>
           <button type="button" onClick={() => setGuideOpen(true)}>
-            사용 안내
+            {text.guide}
           </button>
-          <button type="button" className="primary" onClick={() => void openSource("sample.canvas.tsx", sampleSource)}>
-            샘플 열기
+          <button
+            type="button"
+            className="primary"
+            onClick={() => void openSource("sample.canvas.tsx", sampleSource(locale), "sample")}
+          >
+            {text.openSample}
           </button>
           <button type="button" onClick={() => inputRef.current?.click()}>
-            파일 선택
+            {text.chooseFile}
           </button>
           <button
             type="button"
             onClick={saveHtml}
             disabled={!frame || !boot || Boolean(error)}
-            title={frame && boot && !error ? "클릭이 되는 HTML 파일로 저장합니다" : "캔버스를 연 뒤 저장할 수 있습니다"}
+            title={frame && boot && !error ? text.saveHtmlReady : text.saveHtmlNeedCanvas}
           >
-            HTML 저장
+            {text.saveHtml}
           </button>
           <input
             ref={inputRef}
@@ -282,13 +319,13 @@ export function App() {
       </header>
       {filename ? (
         <p className="current">
-          현재 파일 <strong>{filename}</strong>. 새 파일을 열면 이 캔버스가 바뀝니다.
+          {text.currentFile(filename ?? "")}
         </p>
       ) : null}
       <main className="stage">
         {bootError ? (
           <section className="panel" role="alert">
-            <h2>미리보기 오류</h2>
+            <h2>{text.previewError}</h2>
             <pre>{bootError}</pre>
           </section>
         ) : error ? (
@@ -300,19 +337,19 @@ export function App() {
           <iframe
             key={frame.key}
             ref={iframeRef}
-            title="캔버스 미리보기"
+            title={text.iframeTitle}
             sandbox="allow-scripts allow-popups"
-            srcDoc={srcDoc(boot)}
+            srcDoc={srcDoc(boot, locale)}
             onLoad={() => iframeRef.current?.contentWindow?.postMessage({ type: "ping" }, "*")}
           />
         ) : (
           <section className="empty">
-            {boot ? <GuideBody /> : <h2>미리보기를 준비하는 중</h2>}
+            {boot ? <GuideBody text={text} /> : <h2>{text.preparing}</h2>}
           </section>
         )}
       </main>
       {actionNote ? <p className="action">{actionNote}</p> : null}
-      {dragging ? <div className="dragover">파일을 놓으면 현재 캔버스가 바뀝니다</div> : null}
+      {dragging ? <div className="dragover">{text.drop}</div> : null}
       <dialog
         ref={guideRef}
         className="guide-dialog"
@@ -320,12 +357,12 @@ export function App() {
         onClose={() => setGuideOpen(false)}
       >
         <div className="guide-bar">
-          <h2 id="guide-title">사용 안내</h2>
+          <h2 id="guide-title">{text.guideTitle}</h2>
           <button type="button" onClick={() => setGuideOpen(false)}>
-            닫기
+            {text.close}
           </button>
         </div>
-        <GuideBody showTitle={false} />
+        <GuideBody text={text} showTitle={false} />
       </dialog>
     </div>
   );

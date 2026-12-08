@@ -16,13 +16,33 @@ type RenderMessage = {
   code: string;
   filename: string;
   themeKind: string;
+  locale?: string;
   state?: Record<string, unknown>;
   generation: number;
 };
 
+const runtimeCopy = {
+  en: {
+    failed: "Could not render the canvas.",
+    notComponent: "The default export is not a React component.",
+    network: "Network requests are not available in a canvas.",
+  },
+  ko: {
+    failed: "캔버스를 그리지 못했습니다.",
+    notComponent: "기본 내보내기가 React 컴포넌트가 아닙니다.",
+    network: "캔버스에서는 네트워크 요청을 사용할 수 없습니다.",
+  },
+};
+
+function runtimeLocale(locale: string | undefined): "en" | "ko" {
+  return locale === "ko" ? "ko" : "en";
+}
+
+let activeLocale: "en" | "ko" = "en";
+
 function report(error: unknown) {
   const resolved =
-    error instanceof Error ? error : new Error(typeof error === "string" ? error : "캔버스를 그리지 못했습니다.");
+    error instanceof Error ? error : new Error(typeof error === "string" ? error : runtimeCopy[activeLocale].failed);
   parent.postMessage(
     {
       type: "runtime-error",
@@ -60,11 +80,11 @@ function renderExported(exported: unknown): ReactNode {
     const Exported = exported as ComponentType;
     return <Exported />;
   }
-  throw new Error("기본 내보내기가 React 컴포넌트가 아닙니다.");
+  throw new Error(runtimeCopy[activeLocale].notComponent);
 }
 
 function blockNetwork() {
-  const blocked = () => Promise.reject(new Error("캔버스에서는 네트워크 요청을 사용할 수 없습니다."));
+  const blocked = () => Promise.reject(new Error(runtimeCopy[activeLocale].network));
   window.fetch = blocked as typeof window.fetch;
 }
 
@@ -74,6 +94,7 @@ let pendingRender: RenderMessage | null = null;
 
 const snapshot = (window as Window & { __CANVAS_SNAPSHOT__?: RenderMessage }).__CANVAS_SNAPSHOT__;
 if (snapshot?.type === "render" && typeof snapshot.code === "string") {
+  activeLocale = runtimeLocale(snapshot.locale);
   pendingRender = snapshot;
 }
 
@@ -91,6 +112,7 @@ function SandboxRoot() {
       document.body.style.color = theme.text.primary;
     };
     const renderCanvas = (message: RenderMessage) => {
+      activeLocale = runtimeLocale(message.locale);
       filenameRef.current = message.filename || "canvas.tsx";
       storeRef.current = new Map(Object.entries(message.state ?? {}));
       setKind(message.themeKind || "dark");

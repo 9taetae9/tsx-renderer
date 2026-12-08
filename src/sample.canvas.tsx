@@ -19,9 +19,9 @@ import {
   useState,
 } from "cursor/canvas";
 
-const WEEK = ["월", "화", "수", "목", "금", "토", "일"];
+const WEEK = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const WEEK_P95 = [182, 196, 210, 188, 240, 174, 169];
-const MONTH = ["1주", "2주", "3주", "4주"];
+const MONTH = ["Week 1", "Week 2", "Week 3", "Week 4"];
 const MONTH_P95 = [176, 188, 201, 194];
 
 export default function SampleCanvas() {
@@ -35,51 +35,51 @@ export default function SampleCanvas() {
     <Stack gap={20}>
       <Row align="center" justify="space-between" wrap gap={12}>
         <Stack gap={4}>
-          <H1>API 지연 주간 보고</H1>
+          <H1>Weekly API latency</H1>
           <Text tone="secondary" size="small">
-            호스트 테마 {theme.kind}. 강조색은 useHostTheme 토큰입니다.
+            Host theme {theme.kind}. The accent color comes from useHostTheme.
           </Text>
         </Stack>
         <Row gap={8} align="center">
           <Pill active={range === "7d"} onClick={() => setRange("7d")}>
-            7일
+            7 days
           </Pill>
           <Pill active={range === "30d"} onClick={() => setRange("30d")}>
-            4주
+            4 weeks
           </Pill>
         </Row>
       </Row>
 
       <Grid columns={3} gap={16}>
-        <Stat value="194 ms" label="평균 p95" />
-        <Stat value="240 ms" label="최대 p95" tone="warning" />
-        <Stat value="0.4%" label="오류율" tone="success" />
+        <Stat value="194 ms" label="Average p95" />
+        <Stat value="240 ms" label="Peak p95" tone="warning" />
+        <Stat value="0.4%" label="Error rate" tone="success" />
       </Grid>
 
       <Stack gap={8}>
-        <H2>엔드포인트 p95 지연</H2>
+        <H2>Endpoint p95 latency</H2>
         <BarChart
           categories={categories}
-          series={[{ name: "p95 지연", data: latency }]}
+          series={[{ name: "p95 latency", data: latency }]}
           valueSuffix=" ms"
           height={220}
-          referenceLines={[{ value: 200, label: "예산", tone: "warning" }]}
+          referenceLines={[{ value: 200, label: "Budget", tone: "warning" }]}
         />
         <Text size="small" tone="tertiary">
-          출처: 내장 샘플 · {range === "7d" ? "최근 7일" : "최근 4주"} · 단위 ms
+          Source: built-in sample · {range === "7d" ? "last 7 days" : "last 4 weeks"} · ms
         </Text>
       </Stack>
 
       <Stack gap={8}>
-        <H2>서비스 상태</H2>
+        <H2>Service status</H2>
         <Table
-          headers={["서비스", "상태", "RPS"]}
+          headers={["Service", "Status", "RPS"]}
           columnAlign={["left", "left", "right"]}
           rowTone={["success", "warning", "info"]}
           rows={[
-            ["api-gateway", "안정", "3.2k"],
-            ["workers", "부하", "8.1k"],
-            ["billing", "점검", "0.4k"],
+            ["api-gateway", "Steady", "3.2k"],
+            ["workers", "Busy", "8.1k"],
+            ["billing", "Maintenance", "0.4k"],
           ]}
         />
       </Stack>
@@ -87,7 +87,7 @@ export default function SampleCanvas() {
       <Card>
         <CardHeader trailing="gateway">api-gateway</CardHeader>
         <CardBody>
-          <Text>이 카드는 호스트 테마의 editor 배경과 accent 글자를 확인합니다.</Text>
+          <Text>This card checks the host theme editor background and accent text.</Text>
           <Divider />
           <div
             style={{
@@ -103,15 +103,15 @@ export default function SampleCanvas() {
           </div>
           <Row gap={8} style={{ marginTop: 12 }}>
             <Button variant="secondary" onClick={() => setOpen((value) => !value)}>
-              {open ? "메모 닫기" : "메모 열기"}
+              {open ? "Close note" : "Open note"}
             </Button>
           </Row>
         </CardBody>
       </Card>
 
       {open ? (
-        <Callout tone="info" title="샘플 캔버스">
-          다른 .canvas.tsx 파일을 열면 이 화면이 바뀝니다.
+        <Callout tone="info" title="Sample canvas">
+          Opening another .canvas.tsx file replaces this view.
         </Callout>
       ) : null}
     </Stack>

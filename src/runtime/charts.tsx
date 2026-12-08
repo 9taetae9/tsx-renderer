@@ -343,7 +343,7 @@ export function BarChart({
           aria-labelledby={titleId}
           style={{ display: "block", maxWidth: "100%" }}
         >
-          <title id={titleId}>{series.map((item) => item.name).join(", ") || "막대 차트"}</title>
+          <title id={titleId}>{series.map((item) => item.name).join(", ") || "Bar chart"}</title>
           {ticks.map((tick) => {
             const position = scale(tick);
             const label = formatValue(tick, prefix, suffix);
@@ -510,7 +510,7 @@ export function LineChart({
     <div ref={ref} style={{ position: "relative", minWidth: 0, width: "100%", ...style }}>
       {width > 0 ? (
         <svg width="100%" height={svgHeight} viewBox={`0 0 ${width} ${svgHeight}`} role="img" aria-labelledby={titleId} style={{ display: "block" }}>
-          <title id={titleId}>{series.map((item) => item.name).join(", ") || "선 차트"}</title>
+          <title id={titleId}>{series.map((item) => item.name).join(", ") || "Line chart"}</title>
           {ticks.map((tick) => (
             <g key={tick}>
               <line x1={padding.left} x2={padding.left + plotW} y1={yAt(tick)} y2={yAt(tick)} stroke={theme.stroke.tertiary} />
@@ -679,7 +679,7 @@ export function PieChart({ data = [], size = 200, donut = false, style }: PieCha
   return (
     <div style={{ minWidth: 0, ...style }}>
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img" aria-labelledby={titleId} style={{ display: "block" }}>
-        <title id={titleId}>{data.map((point) => point.label).join(", ") || "원형 차트"}</title>
+        <title id={titleId}>{data.map((point) => point.label).join(", ") || "Pie chart"}</title>
         {slices.map((slice, index) => {
           if (slice.end - slice.start <= 0) return null;
           const popped = hover === index;

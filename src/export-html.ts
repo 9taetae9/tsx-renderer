@@ -29,20 +29,23 @@ export function buildInteractiveHtml(options: {
   code: string;
   filename: string;
   themeKind: string;
+  locale?: string;
   state: Record<string, unknown>;
 }): string {
+  const language = options.locale === "ko" ? "ko" : "en";
   const snapshot = JSON.stringify({
     type: "render",
     code: options.code,
     filename: options.filename,
     themeKind: options.themeKind,
+    locale: language,
     state: options.state,
     generation: 1,
   }).replace(/</g, "\\u003c");
   const boot = options.boot.replace(/<\/script/gi, "<\\/script");
   const title = escapeText(options.filename.trim() || "canvas");
   return `<!DOCTYPE html>
-<html lang="ko">
+<html lang="${language}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
