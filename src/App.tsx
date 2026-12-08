@@ -16,11 +16,12 @@ type CanvasAction = {
 };
 
 const SANDBOX_STYLE = `
-  html, body, #root { margin: 0; min-height: 100%; }
+  html, body { margin: 0; height: 100%; }
   body {
+    overflow: auto;
     font-family: "Noto Sans KR", "Apple SD Gothic Neo", ui-sans-serif, system-ui, sans-serif;
   }
-  #root { padding: 20px 24px 32px; box-sizing: border-box; }
+  #root { min-height: 100%; padding: 16px 20px 24px; box-sizing: border-box; }
   *, *::before, *::after { box-sizing: border-box; }
   button, input, select, textarea { font-family: inherit; }
 `;
