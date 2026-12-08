@@ -8,7 +8,19 @@ export class CompileError extends Error {
   }
 }
 
+const ALLOWED_MODULES = new Set([
+  "cursor/canvas",
+  "react",
+  "react/jsx-runtime",
+  "react/jsx-dev-runtime",
+  "react-dom/server",
+]);
+
 let lexerReady: Promise<void> | null = null;
+
+function declaresApp(code: string): boolean {
+  return /(?:^|[^\w$])function\s+App\s*\(/.test(code) || /(?:^|[^\w$])(?:const|let|var)\s+App\s*=/.test(code);
+}
 
 function ensureLexer(): Promise<void> {
   lexerReady ??= init;
@@ -59,14 +71,16 @@ export async function compileCanvas(source: string, filename: string): Promise<s
     if (item.d >= 0 || item.n == null) {
       throw new CompileError(`${filename}\n동적 import는 사용할 수 없습니다.`);
     }
-    if (item.n !== "cursor/canvas") {
+    if (!ALLOWED_MODULES.has(item.n)) {
       throw new CompileError(
-        `${filename}\n허용되지 않는 import입니다: "${item.n}". cursor/canvas만 가져올 수 있습니다.`,
+        `${filename}\n허용되지 않는 import입니다: "${item.n}". cursor/canvas, react, react-dom/server만 가져올 수 있습니다.`,
       );
     }
   }
-  if (!exports.some((item) => item.n === "default")) {
-    throw new CompileError(`${filename}\n기본 내보내기(default export)가 없습니다.`);
+  if (!exports.some((item) => item.n === "default") && !declaresApp(javascript)) {
+    throw new CompileError(
+      `${filename}\n기본 내보내기(default export)가 없습니다. export default를 두거나, 화면에 그릴 컴포넌트 이름을 App으로 두세요.`,
+    );
   }
 
   let commonjs: string;
@@ -83,9 +97,32 @@ export async function compileCanvas(source: string, filename: string): Promise<s
   const body = `"use strict";
 const exports = {};
 const module = { exports };
+function jsx(type, props, key) {
+  const next = props == null ? {} : Object.assign({}, props);
+  if (key !== undefined) next.key = key;
+  return React.createElement(type, next);
+}
+const jsxRuntime = { Fragment: React.Fragment, jsx: jsx, jsxs: jsx, jsxDEV: jsx, __esModule: true };
 function require(id) {
+  if (id === "react") {
+    return new Proxy(React, {
+      get(target, prop, receiver) {
+        if (prop === "__esModule") return true;
+        if (prop === "default") return target;
+        return Reflect.get(target, prop, receiver);
+      },
+    });
+  }
+  if (id === "react/jsx-runtime" || id === "react/jsx-dev-runtime") return jsxRuntime;
+  if (id === "react-dom/server") {
+    return {
+      renderToStaticMarkup: function () {
+        return "";
+      },
+    };
+  }
   if (id !== "cursor/canvas") {
-    throw new Error("허용되지 않는 모듈입니다: " + JSON.stringify(String(id)) + ". cursor/canvas만 가져올 수 있습니다.");
+    throw new Error("허용되지 않는 모듈입니다: " + JSON.stringify(String(id)) + ". cursor/canvas, react, react-dom/server만 가져올 수 있습니다.");
   }
   return new Proxy(sdk, {
     get(target, prop, receiver) {
@@ -100,9 +137,11 @@ function require(id) {
   });
 }
 ${commonjs}
-const __canvas_default = module.exports.default;
+const __canvas_default = module.exports.default != null
+  ? module.exports.default
+  : (typeof App === "function" ? App : null);
 if (__canvas_default == null) {
-  throw new Error("기본 내보내기(default export)가 없습니다.");
+  throw new Error("기본 내보내기(default export)가 없습니다. export default를 두거나, 화면에 그릴 컴포넌트 이름을 App으로 두세요.");
 }
 return __canvas_default;
 //# sourceURL=${sourceName}
