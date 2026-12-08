@@ -43,6 +43,14 @@ function writeState(filename: string, key: string, value: unknown) {
   localStorage.setItem(storageKey(filename), JSON.stringify(next));
 }
 
+function clearState(filename: string) {
+  try {
+    localStorage.removeItem(storageKey(filename));
+  } catch {
+    /* storage can be blocked */
+  }
+}
+
 function formatAction(action: CanvasAction, text: Copy): string {
   if (action.type === "openAgent") return text.actionAgent(action.agentId ?? "");
   if (action.type === "openFile") return text.actionFile(action.path ?? "");
@@ -227,6 +235,20 @@ export function App() {
     downloadHtmlFile(htmlDownloadName(frame.filename), html);
   }
 
+  function resetCanvas() {
+    const name = sourceRef.current?.name ?? filename;
+    requestRef.current += 1;
+    sourceRef.current = null;
+    postedKey.current = null;
+    if (name) clearState(name);
+    if (inputRef.current) inputRef.current.value = "";
+    setFilename(null);
+    setFrame(null);
+    setCompileError(null);
+    setRuntimeError(null);
+    setActionNote(null);
+  }
+
   function readFile(file: File) {
     if (!file.name.toLowerCase().endsWith(".tsx")) {
       setFilename(file.name);
@@ -295,6 +317,14 @@ export function App() {
           </button>
           <button type="button" onClick={() => inputRef.current?.click()}>
             {text.chooseFile}
+          </button>
+          <button
+            type="button"
+            onClick={resetCanvas}
+            disabled={!filename && !frame && !error}
+            title={filename || frame || error ? text.resetReady : text.resetNeedCanvas}
+          >
+            {text.reset}
           </button>
           <button
             type="button"

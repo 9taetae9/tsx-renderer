@@ -31,6 +31,9 @@ export type Copy = {
   saveHtml: string;
   saveHtmlReady: string;
   saveHtmlNeedCanvas: string;
+  reset: string;
+  resetReady: string;
+  resetNeedCanvas: string;
   currentFile: (name: string) => string;
   previewError: string;
   compileError: string;
@@ -68,6 +71,9 @@ const en: Copy = {
   saveHtml: "Save HTML",
   saveHtmlReady: "Save an HTML file that stays interactive",
   saveHtmlNeedCanvas: "Open a canvas before saving",
+  reset: "Reset",
+  resetReady: "Clear the open canvas so you can attach another file",
+  resetNeedCanvas: "No canvas is open",
   currentFile: (name) => `Current file: ${name}. Opening another file replaces this canvas.`,
   previewError: "Preview error",
   compileError: "Compile error",
@@ -126,6 +132,9 @@ const ko: Copy = {
   saveHtml: "HTML 저장",
   saveHtmlReady: "클릭이 되는 HTML 파일로 저장합니다",
   saveHtmlNeedCanvas: "캔버스를 연 뒤 저장할 수 있습니다",
+  reset: "새로고침",
+  resetReady: "열린 캔버스를 지우고 다른 파일을 첨부할 수 있습니다",
+  resetNeedCanvas: "열린 캔버스가 없습니다",
   currentFile: (name) => `현재 파일 ${name}. 새 파일을 열면 이 캔버스가 바뀝니다.`,
   previewError: "미리보기 오류",
   compileError: "컴파일 오류",
