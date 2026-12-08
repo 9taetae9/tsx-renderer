@@ -72,6 +72,15 @@ button:focus-visible {
   outline-offset: 2px;
 }
 
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+button:disabled:hover {
+  background: var(--surface);
+}
+
 .app {
   height: 100%;
   min-height: 0;

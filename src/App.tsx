@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { compileCanvas } from "./compile";
+import { buildInteractiveHtml, CANVAS_DOCUMENT_STYLE, downloadHtmlFile, htmlDownloadName } from "./export-html";
 import sampleSource from "./sample.canvas.tsx?raw";
 
 type Frame = {
@@ -14,17 +15,6 @@ type CanvasAction = {
   path?: string;
   userPrompt?: string;
 };
-
-const SANDBOX_STYLE = `
-  html, body { margin: 0; height: 100%; }
-  body {
-    overflow: auto;
-    font-family: "Noto Sans KR", "Apple SD Gothic Neo", ui-sans-serif, system-ui, sans-serif;
-  }
-  #root { min-height: 100%; padding: 16px 20px 24px; box-sizing: border-box; }
-  *, *::before, *::after { box-sizing: border-box; }
-  button, input, select, textarea { font-family: inherit; }
-`;
 
 function storageKey(filename: string) {
   return `canvas-renderer:v1:${filename}`;
@@ -65,7 +55,7 @@ function systemKind(): "light" | "dark" {
 
 function srcDoc(boot: string): string {
   const script = boot.replace(/<\/script/gi, "<\\/script");
-  return `<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><style>${SANDBOX_STYLE}</style></head><body><div id="root"></div><script>${script}</script></body></html>`;
+  return `<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><style>${CANVAS_DOCUMENT_STYLE}</style></head><body><div id="root"></div><script>${script}</script></body></html>`;
 }
 
 export function App() {
@@ -190,6 +180,18 @@ export function App() {
     }
   }
 
+  function saveHtml() {
+    if (!frame || !boot || compileError || runtimeError) return;
+    const html = buildInteractiveHtml({
+      boot,
+      code: frame.code,
+      filename: frame.filename,
+      themeKind,
+      state: readState(frame.filename),
+    });
+    downloadHtmlFile(htmlDownloadName(frame.filename), html);
+  }
+
   function readFile(file: File) {
     if (!file.name.toLowerCase().endsWith(".tsx")) {
       setFilename(file.name);
@@ -243,6 +245,14 @@ export function App() {
           </button>
           <button type="button" onClick={() => inputRef.current?.click()}>
             파일 선택
+          </button>
+          <button
+            type="button"
+            onClick={saveHtml}
+            disabled={!frame || !boot || Boolean(error)}
+            title={frame && boot && !error ? "클릭이 되는 HTML 파일로 저장합니다" : "캔버스를 연 뒤 저장할 수 있습니다"}
+          >
+            HTML 저장
           </button>
           <input
             ref={inputRef}

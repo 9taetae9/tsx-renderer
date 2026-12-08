@@ -72,6 +72,11 @@ let renderExternal: ((message: RenderMessage) => void) | null = null;
 let setKindExternal: ((kind: string) => void) | null = null;
 let pendingRender: RenderMessage | null = null;
 
+const snapshot = (window as Window & { __CANVAS_SNAPSHOT__?: RenderMessage }).__CANVAS_SNAPSHOT__;
+if (snapshot?.type === "render" && typeof snapshot.code === "string") {
+  pendingRender = snapshot;
+}
+
 function SandboxRoot() {
   const [kind, setKind] = useState("dark");
   const [node, setNode] = useState<ReactNode>(null);
