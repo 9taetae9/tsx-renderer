@@ -1,8 +1,6 @@
-# Tsx Renderer
+# Tsx Viewer
 
-Preview a tsx file in the browser.
-
-Open a `.canvas.tsx` file or a React component in the browser. The file stays in the browser and is not uploaded to a server.
+Tsx Viewer previews a tsx file in the browser. Open a `.canvas.tsx` file or a React component on the page. The file stays in the browser and is not uploaded to a server.
 
 **Live site:** https://tsxviewer.9taetae9.workers.dev/
 
@@ -31,9 +29,7 @@ npm run preview
 
 ## 한국어
 
-**Tsx 랜더러.** 브라우저에서 tsx 파일을 미리봅니다.
-
-`.canvas.tsx` 파일이나 React 컴포넌트를 브라우저에서 엽니다. 파일은 이 브라우저에 남고, 서버로 보내지 않습니다.
+**Tsx 뷰어**는 tsx 파일을 브라우저에서 미리봅니다. `.canvas.tsx` 파일이나 React 컴포넌트를 이 화면에서 열 수 있고, 파일은 서버로 보내지 않고 이 브라우저에 남습니다.
 
 사이트: https://tsxviewer.9taetae9.workers.dev/
 

@@ -3,8 +3,15 @@ import type { Copy } from "./locale";
 export function GuideBody({ text, showTitle = true }: { text: Copy; showTitle?: boolean }) {
   return (
     <div className="guide">
-      {showTitle ? <h2>{text.guideHeading}</h2> : null}
-      <p>{text.guideLead}</p>
+      {showTitle ? (
+        <header className="intro">
+          <h2>{text.title}</h2>
+          <p>{text.guideHeading}</p>
+          <p>{text.subtitle}</p>
+        </header>
+      ) : (
+        <p>{text.guideLead}</p>
+      )}
       <ol className="steps">
         {text.steps.map((step) => (
           <li key={step.title}>

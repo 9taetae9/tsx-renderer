@@ -60,11 +60,12 @@ export type Copy = {
 };
 
 const en: Copy = {
-  pageTitle: "Tsx Renderer — preview .canvas.tsx in the browser",
+  pageTitle: "Tsx Viewer",
   pageDescription:
-    "Preview .canvas.tsx and .tsx files in the browser. Files are not uploaded, and you can save an interactive HTML file.",
-  title: "Tsx Renderer",
-  subtitle: "Preview a .canvas.tsx file in this browser. The file is not uploaded.",
+    "Tsx Viewer previews a .canvas.tsx file or a React component in the browser. The file stays on your device.",
+  title: "Tsx Viewer",
+  subtitle:
+    "The file stays on this device and is not uploaded. Reset the preview, switch between English and Korean, or save an interactive HTML file.",
   guide: "Guide",
   openSample: "Open sample",
   chooseFile: "Choose file",
@@ -86,9 +87,9 @@ const en: Copy = {
   wrongType: (name) => `${name}\nOnly .canvas.tsx and .tsx files can be opened.`,
   runtimeFallback: "Runtime error",
   guideTitle: "Guide",
-  guideHeading: "Preview a tsx file in the browser",
+  guideHeading: "Preview a .canvas.tsx file or a React component in the browser.",
   guideLead:
-    "Drop a .canvas.tsx or .tsx file and it renders on this page. The file contents are not sent to a server.",
+    "Drop a .canvas.tsx or .tsx file on this page, or choose one. The file is rendered here and is not sent to a server.",
   steps: [
     {
       title: "1. Open a file",
@@ -121,11 +122,12 @@ const en: Copy = {
 };
 
 const ko: Copy = {
-  pageTitle: "Tsx 랜더러 — 브라우저에서 .canvas.tsx 미리보기",
+  pageTitle: "Tsx 뷰어",
   pageDescription:
-    ".canvas.tsx와 .tsx 파일을 브라우저에서 미리봅니다. 파일은 서버로 전송되지 않고, 클릭이 되는 HTML로 저장할 수 있습니다.",
-  title: "Tsx 랜더러",
-  subtitle: ".canvas.tsx 파일을 서버로 보내지 않고 이 브라우저에서 그립니다.",
+    "Tsx 뷰어는 .canvas.tsx 파일이나 React 컴포넌트를 브라우저에서 미리봅니다. 파일은 이 기기에 남습니다.",
+  title: "Tsx 뷰어",
+  subtitle:
+    "선택한 파일은 서버로 전송되지 않고 이 브라우저에 남습니다. 미리보기를 지우거나, 언어를 바꾸고, 클릭이 되는 HTML로 저장할 수 있습니다.",
   guide: "사용 안내",
   openSample: "샘플 열기",
   chooseFile: "파일 선택",
@@ -147,9 +149,9 @@ const ko: Copy = {
   wrongType: (name) => `${name}\n.canvas.tsx 또는 .tsx 파일만 열 수 있습니다.`,
   runtimeFallback: "런타임 오류",
   guideTitle: "사용 안내",
-  guideHeading: "브라우저에서 tsx 파일을 미리봅니다",
+  guideHeading: "tsx 파일을 브라우저에서 미리봅니다. .canvas.tsx 파일이나 React 컴포넌트를 이 화면에서 열 수 있습니다.",
   guideLead:
-    ".canvas.tsx 또는 .tsx 파일을 놓으면 이 화면 안에서 바로 그려집니다. 파일 내용은 서버로 전송되지 않습니다.",
+    ".canvas.tsx 또는 .tsx 파일을 이 화면에 놓거나 파일 선택으로 엽니다. 파일은 이 브라우저에서 그려지며 서버로 전송되지 않습니다.",
   steps: [
     {
       title: "1. 파일 열기",

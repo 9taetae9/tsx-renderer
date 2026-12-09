@@ -292,10 +292,7 @@ export function App() {
   return (
     <div className="app">
       <header className="top">
-        <div>
-          <h1>{text.title}</h1>
-          <p>{text.subtitle}</p>
-        </div>
+        <h1>{text.title}</h1>
         <div className="toolbar">
           <div className="lang" role="group" aria-label="Language">
             <button type="button" aria-pressed={locale === "en"} onClick={() => setLocale("en")}>
@@ -352,7 +349,7 @@ export function App() {
           {text.currentFile(filename ?? "")}
         </p>
       ) : null}
-      <main className="stage">
+      <main className={frame && boot && !error && !bootError ? "stage stage-preview" : "stage"}>
         {bootError ? (
           <section className="panel" role="alert">
             <h2>{text.previewError}</h2>
@@ -374,7 +371,7 @@ export function App() {
           />
         ) : (
           <section className="empty">
-            {boot ? <GuideBody text={text} /> : <h2>{text.preparing}</h2>}
+            {boot ? <GuideBody text={text} /> : <h2 className="preparing">{text.preparing}</h2>}
           </section>
         )}
       </main>
