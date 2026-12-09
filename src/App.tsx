@@ -371,12 +371,26 @@ export function App() {
           />
         ) : (
           <section className="empty">
-            {boot ? <GuideBody text={text} /> : <h2 className="preparing">{text.preparing}</h2>}
+            {boot ? (
+              <GuideBody
+                text={text}
+                drop={
+                  <div className="drop-target">
+                    <p>{text.dropHere}</p>
+                    <button type="button" onClick={() => inputRef.current?.click()}>
+                      {text.chooseFile}
+                    </button>
+                  </div>
+                }
+              />
+            ) : (
+              <h2 className="preparing">{text.preparing}</h2>
+            )}
           </section>
         )}
       </main>
       {actionNote ? <p className="action">{actionNote}</p> : null}
-      {dragging ? <div className="dragover">{text.drop}</div> : null}
+      {dragging ? <div className="dragover">{filename || frame ? text.drop : text.dropHere}</div> : null}
       <dialog
         ref={guideRef}
         className="guide-dialog"

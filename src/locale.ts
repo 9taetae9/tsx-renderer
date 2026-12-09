@@ -40,6 +40,7 @@ export type Copy = {
   runtimeError: string;
   preparing: string;
   drop: string;
+  dropHere: string;
   close: string;
   iframeTitle: string;
   bootError: string;
@@ -81,6 +82,7 @@ const en: Copy = {
   runtimeError: "Runtime error",
   preparing: "Preparing the preview",
   drop: "Drop a file to replace the current canvas",
+  dropHere: "Drop a .canvas.tsx or .tsx file here",
   close: "Close",
   iframeTitle: "Canvas preview",
   bootError: "Could not load the preview runtime.",
@@ -143,6 +145,7 @@ const ko: Copy = {
   runtimeError: "런타임 오류",
   preparing: "미리보기를 준비하는 중",
   drop: "파일을 놓으면 현재 캔버스가 바뀝니다",
+  dropHere: ".canvas.tsx 또는 .tsx 파일을 여기에 놓으세요",
   close: "닫기",
   iframeTitle: "캔버스 미리보기",
   bootError: "미리보기 런타임을 불러오지 못했습니다.",

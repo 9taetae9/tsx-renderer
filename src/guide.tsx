@@ -1,6 +1,15 @@
+import type { ReactNode } from "react";
 import type { Copy } from "./locale";
 
-export function GuideBody({ text, showTitle = true }: { text: Copy; showTitle?: boolean }) {
+export function GuideBody({
+  text,
+  showTitle = true,
+  drop,
+}: {
+  text: Copy;
+  showTitle?: boolean;
+  drop?: ReactNode;
+}) {
   return (
     <div className="guide">
       {showTitle ? (
@@ -12,6 +21,7 @@ export function GuideBody({ text, showTitle = true }: { text: Copy; showTitle?: 
       ) : (
         <p>{text.guideLead}</p>
       )}
+      {drop}
       <ol className="steps">
         {text.steps.map((step) => (
           <li key={step.title}>
