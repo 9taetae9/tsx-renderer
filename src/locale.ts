@@ -60,10 +60,10 @@ export type Copy = {
 };
 
 const en: Copy = {
-  pageTitle: "Canvas renderer — preview .canvas.tsx in the browser",
+  pageTitle: "Tsx Renderer — preview .canvas.tsx in the browser",
   pageDescription:
     "Preview .canvas.tsx and .tsx files in the browser. Files are not uploaded, and you can save an interactive HTML file.",
-  title: "Canvas renderer",
+  title: "Tsx Renderer",
   subtitle: "Preview a .canvas.tsx file in this browser. The file is not uploaded.",
   guide: "Guide",
   openSample: "Open sample",
@@ -86,7 +86,7 @@ const en: Copy = {
   wrongType: (name) => `${name}\nOnly .canvas.tsx and .tsx files can be opened.`,
   runtimeFallback: "Runtime error",
   guideTitle: "Guide",
-  guideHeading: "Preview a canvas file in the browser",
+  guideHeading: "Preview a tsx file in the browser",
   guideLead:
     "Drop a .canvas.tsx or .tsx file and it renders on this page. The file contents are not sent to a server.",
   steps: [
@@ -121,10 +121,10 @@ const en: Copy = {
 };
 
 const ko: Copy = {
-  pageTitle: "캔버스 렌더러 — 브라우저에서 .canvas.tsx 미리보기",
+  pageTitle: "Tsx 랜더러 — 브라우저에서 .canvas.tsx 미리보기",
   pageDescription:
     ".canvas.tsx와 .tsx 파일을 브라우저에서 미리봅니다. 파일은 서버로 전송되지 않고, 클릭이 되는 HTML로 저장할 수 있습니다.",
-  title: "캔버스 렌더러",
+  title: "Tsx 랜더러",
   subtitle: ".canvas.tsx 파일을 서버로 보내지 않고 이 브라우저에서 그립니다.",
   guide: "사용 안내",
   openSample: "샘플 열기",
@@ -147,7 +147,7 @@ const ko: Copy = {
   wrongType: (name) => `${name}\n.canvas.tsx 또는 .tsx 파일만 열 수 있습니다.`,
   runtimeFallback: "런타임 오류",
   guideTitle: "사용 안내",
-  guideHeading: "브라우저에서 캔버스 파일을 미리봅니다",
+  guideHeading: "브라우저에서 tsx 파일을 미리봅니다",
   guideLead:
     ".canvas.tsx 또는 .tsx 파일을 놓으면 이 화면 안에서 바로 그려집니다. 파일 내용은 서버로 전송되지 않습니다.",
   steps: [
