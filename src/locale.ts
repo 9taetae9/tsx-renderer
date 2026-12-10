@@ -31,6 +31,14 @@ export type Copy = {
   saveHtml: string;
   saveHtmlReady: string;
   saveHtmlNeedCanvas: string;
+  viewHtml: string;
+  hideHtml: string;
+  viewHtmlReady: string;
+  viewHtmlNeedCanvas: string;
+  copyHtml: string;
+  copiedHtml: string;
+  copyHtmlError: string;
+  htmlSource: string;
   reset: string;
   resetReady: string;
   resetNeedCanvas: string;
@@ -66,13 +74,21 @@ const en: Copy = {
     "Tsx Viewer previews a .canvas.tsx file or a React component in the browser. The file stays on your device.",
   title: "Tsx Viewer",
   subtitle:
-    "The file stays on this device and is not uploaded. Reset the preview, switch between English and Korean, or save an interactive HTML file.",
+    "The file stays on this device and is not uploaded. Reset the preview, switch languages, view the HTML source, or save an interactive HTML file.",
   guide: "Guide",
   openSample: "Open sample",
   chooseFile: "Choose file",
   saveHtml: "Save HTML",
   saveHtmlReady: "Save an HTML file that stays interactive",
   saveHtmlNeedCanvas: "Open a canvas before saving",
+  viewHtml: "View HTML",
+  hideHtml: "Hide HTML",
+  viewHtmlReady: "Show the converted HTML on this page",
+  viewHtmlNeedCanvas: "Open a canvas before viewing the HTML",
+  copyHtml: "Copy",
+  copiedHtml: "Copied",
+  copyHtmlError: "Could not copy the HTML.",
+  htmlSource: "HTML source",
   reset: "Reset",
   resetReady: "Clear the open canvas so you can attach another file",
   resetNeedCanvas: "No canvas is open",
@@ -103,7 +119,7 @@ const en: Copy = {
     },
     {
       title: "3. Save HTML",
-      body: "After a canvas is open, press Save HTML. The downloaded file keeps working when you open it in a browser later.",
+      body: "After a canvas is open, press View HTML to read the converted source on this page, or Save HTML to download it. Copy places that source on the clipboard. The downloaded file keeps working when you open it in a browser later.",
     },
   ],
   acceptedTitle: "Files you can open",
@@ -129,13 +145,21 @@ const ko: Copy = {
     "Tsx 뷰어는 .canvas.tsx 파일이나 React 컴포넌트를 브라우저에서 미리봅니다. 파일은 이 기기에 남습니다.",
   title: "Tsx 뷰어",
   subtitle:
-    "선택한 파일은 서버로 전송되지 않고 이 브라우저에 남습니다. 미리보기를 지우거나, 언어를 바꾸고, 클릭이 되는 HTML로 저장할 수 있습니다.",
+    "선택한 파일은 서버로 전송되지 않고 이 브라우저에 남습니다. 미리보기를 지우거나, 언어를 바꾸고, HTML 소스를 보거나, 클릭이 되는 HTML로 저장할 수 있습니다.",
   guide: "사용 안내",
   openSample: "샘플 열기",
   chooseFile: "파일 선택",
   saveHtml: "HTML 저장",
   saveHtmlReady: "클릭이 되는 HTML 파일로 저장합니다",
   saveHtmlNeedCanvas: "캔버스를 연 뒤 저장할 수 있습니다",
+  viewHtml: "HTML 보기",
+  hideHtml: "HTML 닫기",
+  viewHtmlReady: "변환된 HTML을 이 페이지에서 봅니다",
+  viewHtmlNeedCanvas: "캔버스를 연 뒤 HTML을 볼 수 있습니다",
+  copyHtml: "복사",
+  copiedHtml: "복사됨",
+  copyHtmlError: "HTML을 복사하지 못했습니다.",
+  htmlSource: "HTML 소스",
   reset: "새로고침",
   resetReady: "열린 캔버스를 지우고 다른 파일을 첨부할 수 있습니다",
   resetNeedCanvas: "열린 캔버스가 없습니다",
@@ -166,7 +190,7 @@ const ko: Copy = {
     },
     {
       title: "3. HTML 저장",
-      body: "캔버스가 열린 뒤 HTML 저장을 누르면 클릭이 되는 HTML 파일이 받아집니다. 그 파일은 나중에 브라우저로 열어도 버튼이 동작합니다.",
+      body: "캔버스가 열린 뒤 HTML 보기를 누르면 변환된 소스를 이 페이지에서 읽을 수 있습니다. 복사는 그 소스를 클립보드에 두고, HTML 저장은 같은 파일을 받습니다. 받은 파일은 나중에 브라우저로 열어도 버튼이 동작합니다.",
     },
   ],
   acceptedTitle: "받을 수 있는 파일",

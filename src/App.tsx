@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { compileCanvas } from "./compile";
 import { buildInteractiveHtml, CANVAS_DOCUMENT_STYLE, downloadHtmlFile, htmlDownloadName } from "./export-html";
 import { GuideBody } from "./guide";
@@ -71,6 +71,27 @@ function sampleSource(locale: Locale): string {
   return locale === "ko" ? sampleKo : sampleEn;
 }
 
+async function writeClipboard(value: string) {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(value);
+      return;
+    }
+  } catch {
+    /* use the selection fallback below */
+  }
+  const area = document.createElement("textarea");
+  area.value = value;
+  area.setAttribute("readonly", "");
+  area.style.position = "fixed";
+  area.style.left = "-9999px";
+  document.body.appendChild(area);
+  area.select();
+  const copied = document.execCommand("copy");
+  area.remove();
+  if (!copied) throw new Error("copy");
+}
+
 export function App() {
   const [boot, setBoot] = useState<string | null>(null);
   const [bootError, setBootError] = useState<string | null>(null);
@@ -81,6 +102,9 @@ export function App() {
   const [actionNote, setActionNote] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
+  const [sourceOpen, setSourceOpen] = useState(false);
+  const [copyState, setCopyState] = useState<"copied" | "error" | null>(null);
+  const [stateRevision, setStateRevision] = useState(0);
   const [locale, setLocale] = useState<Locale>(readLocale);
   const guideRef = useRef<HTMLDialogElement>(null);
   const [themeKind, setThemeKind] = useState(systemKind);
@@ -93,6 +117,7 @@ export function App() {
   const nextKey = useRef(1);
   const localeRef = useRef(locale);
   const sourceRef = useRef<{ name: string; source: string; kind: "sample" | "file" } | null>(null);
+  const copyTimer = useRef<number | null>(null);
   const text = copy[locale];
   frameRef.current = frame;
   themeRef.current = themeKind;
@@ -178,6 +203,7 @@ export function App() {
       }
       if (data.type === "state" && data.filename && data.key) {
         writeState(data.filename, data.key, data.value);
+        setStateRevision((revision) => revision + 1);
         return;
       }
       if (data.type === "action" && data.action) {
@@ -222,6 +248,18 @@ export function App() {
     void openSource(name, source, current.kind);
   }, [locale]);
 
+  const htmlSource = useMemo(() => {
+    if (!sourceOpen || !frame || !boot || compileError || runtimeError) return null;
+    return buildInteractiveHtml({
+      boot,
+      code: frame.code,
+      filename: frame.filename,
+      themeKind,
+      locale,
+      state: readState(frame.filename),
+    });
+  }, [sourceOpen, frame, boot, compileError, runtimeError, themeKind, locale, stateRevision]);
+
   function saveHtml() {
     if (!frame || !boot || compileError || runtimeError) return;
     const html = buildInteractiveHtml({
@@ -233,6 +271,18 @@ export function App() {
       state: readState(frame.filename),
     });
     downloadHtmlFile(htmlDownloadName(frame.filename), html);
+  }
+
+  async function copyHtml() {
+    if (!htmlSource) return;
+    try {
+      await writeClipboard(htmlSource);
+      setCopyState("copied");
+    } catch {
+      setCopyState("error");
+    }
+    if (copyTimer.current !== null) window.clearTimeout(copyTimer.current);
+    copyTimer.current = window.setTimeout(() => setCopyState(null), 2000);
   }
 
   function resetCanvas() {
@@ -247,6 +297,8 @@ export function App() {
     setCompileError(null);
     setRuntimeError(null);
     setActionNote(null);
+    setSourceOpen(false);
+    setCopyState(null);
   }
 
   function readFile(file: File) {
@@ -325,6 +377,18 @@ export function App() {
           </button>
           <button
             type="button"
+            aria-pressed={sourceOpen}
+            onClick={() => {
+              setCopyState(null);
+              setSourceOpen((open) => !open);
+            }}
+            disabled={!frame || !boot || Boolean(error)}
+            title={frame && boot && !error ? text.viewHtmlReady : text.viewHtmlNeedCanvas}
+          >
+            {sourceOpen ? text.hideHtml : text.viewHtml}
+          </button>
+          <button
+            type="button"
             onClick={saveHtml}
             disabled={!frame || !boot || Boolean(error)}
             title={frame && boot && !error ? text.saveHtmlReady : text.saveHtmlNeedCanvas}
@@ -349,7 +413,13 @@ export function App() {
           {text.currentFile(filename ?? "")}
         </p>
       ) : null}
-      <main className={frame && boot && !error && !bootError ? "stage stage-preview" : "stage"}>
+      <main
+        className={
+          frame && boot && !error && !bootError
+            ? `stage stage-preview${htmlSource ? " stage-split" : ""}`
+            : "stage"
+        }
+      >
         {bootError ? (
           <section className="panel" role="alert">
             <h2>{text.previewError}</h2>
@@ -361,14 +431,32 @@ export function App() {
             <pre>{error}</pre>
           </section>
         ) : frame && boot ? (
-          <iframe
-            key={frame.key}
-            ref={iframeRef}
-            title={text.iframeTitle}
-            sandbox="allow-scripts allow-popups"
-            srcDoc={srcDoc(boot, locale)}
-            onLoad={() => iframeRef.current?.contentWindow?.postMessage({ type: "ping" }, "*")}
-          />
+          <>
+            <iframe
+              key={frame.key}
+              ref={iframeRef}
+              title={text.iframeTitle}
+              sandbox="allow-scripts allow-popups"
+              srcDoc={srcDoc(boot, locale)}
+              onLoad={() => iframeRef.current?.contentWindow?.postMessage({ type: "ping" }, "*")}
+            />
+            {htmlSource ? (
+              <aside className="source-panel" aria-labelledby="html-source-title">
+                <div className="source-bar">
+                  <h2 id="html-source-title">{text.htmlSource}</h2>
+                  <button type="button" onClick={() => void copyHtml()}>
+                    {copyState === "copied" ? text.copiedHtml : text.copyHtml}
+                  </button>
+                </div>
+                {copyState === "error" ? (
+                  <p className="source-error" role="alert">
+                    {text.copyHtmlError}
+                  </p>
+                ) : null}
+                <pre tabIndex={0}>{htmlSource}</pre>
+              </aside>
+            ) : null}
+          </>
         ) : (
           <section className="empty">
             {boot ? (

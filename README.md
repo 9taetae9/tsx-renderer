@@ -9,6 +9,7 @@ Tsx Viewer previews a tsx file in the browser. Open a `.canvas.tsx` file or a Re
 - Drop a `.canvas.tsx` or `.tsx` file on the page, or choose a file. Open the built-in sample to see an example first.
 - Switch the page between English and Korean.
 - Reset the open file and return to the start screen.
+- View HTML shows the converted source on the page. Copy places that source on the clipboard.
 - Save an interactive HTML file. Buttons in that file still work when you open it in a browser later.
 
 A React component needs `export default`, or a component named `App`.
@@ -33,4 +34,4 @@ npm run preview
 
 사이트: https://tsxviewer.9taetae9.workers.dev/
 
-HTML 저장, 새로고침, 영어/한국어 전환을 쓸 수 있습니다.
+HTML 보기, 복사, HTML 저장, 새로고침, 영어/한국어 전환을 쓸 수 있습니다.
