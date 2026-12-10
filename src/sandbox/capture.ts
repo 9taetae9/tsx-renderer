@@ -108,6 +108,23 @@ function canvasFont(style: CSSStyleDeclaration): string {
   return `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
 }
 
+function insideClosedDetails(element: Element): boolean {
+  for (let current: Element | null = element; current; current = current.parentElement) {
+    if (!(current instanceof HTMLDetailsElement) || current.open) continue;
+    if (element === current) return false;
+    let summary: Element | null = null;
+    for (const child of current.children) {
+      if (child.localName === "summary") {
+        summary = child;
+        break;
+      }
+    }
+    if (summary && (element === summary || summary.contains(element))) return false;
+    return true;
+  }
+  return false;
+}
+
 function paintPreformatted(context: CanvasRenderingContext2D, node: Text, origin: DOMRect, style: CSSStyleDeclaration) {
   const raw = node.textContent ?? "";
   const tab = " ".repeat(Math.max(1, Number.parseInt(style.tabSize, 10) || 4));
@@ -129,13 +146,16 @@ function paintPreformatted(context: CanvasRenderingContext2D, node: Text, origin
     range.setStart(node, start);
     range.setEnd(node, end);
     const rect = range.getClientRects()[0];
-    let y = parentRect ? parentRect.top - origin.top : 0;
+    let y = 0;
     let x = lastX;
     if (rect && rect.height > 0) {
       y = rect.top - origin.top;
       x = rect.left - origin.left;
     } else if (lastY != null) {
       y = lastY + lineHeight;
+    } else {
+      offset += line.length + 1;
+      continue;
     }
     const drawn = line.replace(/\t/g, tab);
     if (drawn) context.fillText(drawn, x, y);
@@ -149,7 +169,7 @@ function paintText(context: CanvasRenderingContext2D, node: Text, origin: DOMRec
   const parent = node.parentElement;
   if (!parent) return;
   const style = getComputedStyle(parent);
-  if (style.display === "none" || style.visibility === "hidden") return;
+  if (style.display === "none" || style.visibility === "hidden" || insideClosedDetails(parent)) return;
   if (style.whiteSpace.startsWith("pre")) {
     paintPreformatted(context, node, origin, style);
     return;
@@ -208,7 +228,7 @@ function paintNode(
   if (!(node instanceof HTMLElement) && !(node instanceof SVGElement)) return;
   if (node instanceof HTMLElement) {
     const style = getComputedStyle(node);
-    if (style.display === "none" || style.visibility === "hidden") return;
+    if (style.display === "none" || style.visibility === "hidden" || insideClosedDetails(node)) return;
     const opacity = Number(style.opacity);
     const rect = node.getBoundingClientRect();
     context.save();
