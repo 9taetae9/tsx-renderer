@@ -39,6 +39,7 @@ export type Copy = {
   copiedHtml: string;
   copyHtmlError: string;
   htmlSource: string;
+  splitLabel: string;
   reset: string;
   resetReady: string;
   resetNeedCanvas: string;
@@ -89,6 +90,7 @@ const en: Copy = {
   copiedHtml: "Copied",
   copyHtmlError: "Could not copy the HTML.",
   htmlSource: "HTML source",
+  splitLabel: "Resize the preview and the HTML source",
   reset: "Reset",
   resetReady: "Clear the open canvas so you can attach another file",
   resetNeedCanvas: "No canvas is open",
@@ -160,6 +162,7 @@ const ko: Copy = {
   copiedHtml: "복사됨",
   copyHtmlError: "HTML을 복사하지 못했습니다.",
   htmlSource: "HTML 소스",
+  splitLabel: "미리보기와 HTML 소스의 너비를 조절합니다",
   reset: "새로고침",
   resetReady: "열린 캔버스를 지우고 다른 파일을 첨부할 수 있습니다",
   resetNeedCanvas: "열린 캔버스가 없습니다",

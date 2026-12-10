@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { compileCanvas } from "./compile";
 import { buildInteractiveHtml, CANVAS_DOCUMENT_STYLE, downloadHtmlFile, htmlDownloadName } from "./export-html";
 import { GuideBody } from "./guide";
@@ -71,6 +71,15 @@ function sampleSource(locale: Locale): string {
   return locale === "ko" ? sampleKo : sampleEn;
 }
 
+const MIN_PANE = 240;
+const SPLITTER_WIDTH = 12;
+
+function clampSourceWidth(width: number, available: number) {
+  const minPane = Math.min(MIN_PANE, Math.max(120, Math.floor(available / 2)));
+  const max = Math.max(minPane, available - minPane);
+  return Math.round(Math.min(max, Math.max(minPane, width)));
+}
+
 async function writeClipboard(value: string) {
   try {
     if (navigator.clipboard?.writeText) {
@@ -103,6 +112,8 @@ export function App() {
   const [dragging, setDragging] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   const [sourceOpen, setSourceOpen] = useState(false);
+  const [sourceWidth, setSourceWidth] = useState(400);
+  const [resizing, setResizing] = useState(false);
   const [copyState, setCopyState] = useState<"copied" | "error" | null>(null);
   const [stateRevision, setStateRevision] = useState(0);
   const [locale, setLocale] = useState<Locale>(readLocale);
@@ -118,6 +129,8 @@ export function App() {
   const localeRef = useRef(locale);
   const sourceRef = useRef<{ name: string; source: string; kind: "sample" | "file" } | null>(null);
   const copyTimer = useRef<number | null>(null);
+  const stageRef = useRef<HTMLElement>(null);
+  const splitDrag = useRef<{ pointerId: number; startX: number; startWidth: number } | null>(null);
   const text = copy[locale];
   frameRef.current = frame;
   themeRef.current = themeKind;
@@ -273,6 +286,38 @@ export function App() {
     downloadHtmlFile(htmlDownloadName(frame.filename), html);
   }
 
+  function splitAvailable() {
+    const stage = stageRef.current;
+    if (!stage) return 800;
+    const style = getComputedStyle(stage);
+    const padding = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+    return stage.clientWidth - padding - SPLITTER_WIDTH;
+  }
+
+  function onSplitPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    splitDrag.current = { pointerId: event.pointerId, startX: event.clientX, startWidth: sourceWidth };
+    setResizing(true);
+  }
+
+  function onSplitPointerMove(event: ReactPointerEvent<HTMLDivElement>) {
+    const drag = splitDrag.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    const next = drag.startWidth - (event.clientX - drag.startX);
+    setSourceWidth(clampSourceWidth(next, splitAvailable()));
+  }
+
+  function onSplitPointerEnd(event: ReactPointerEvent<HTMLDivElement>) {
+    if (splitDrag.current?.pointerId !== event.pointerId) return;
+    splitDrag.current = null;
+    setResizing(false);
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+  }
+
   async function copyHtml() {
     if (!htmlSource) return;
     try {
@@ -414,9 +459,10 @@ export function App() {
         </p>
       ) : null}
       <main
+        ref={stageRef}
         className={
           frame && boot && !error && !bootError
-            ? `stage stage-preview${htmlSource ? " stage-split" : ""}`
+            ? `stage stage-preview${htmlSource ? ` stage-split${resizing ? " is-resizing" : ""}` : ""}`
             : "stage"
         }
       >
@@ -441,7 +487,31 @@ export function App() {
               onLoad={() => iframeRef.current?.contentWindow?.postMessage({ type: "ping" }, "*")}
             />
             {htmlSource ? (
-              <aside className="source-panel" aria-labelledby="html-source-title">
+              <>
+                <div
+                  className="splitter"
+                  role="separator"
+                  aria-orientation="vertical"
+                  aria-label={text.splitLabel}
+                  aria-valuemin={MIN_PANE}
+                  aria-valuenow={sourceWidth}
+                  tabIndex={0}
+                  onPointerDown={onSplitPointerDown}
+                  onPointerMove={onSplitPointerMove}
+                  onPointerUp={onSplitPointerEnd}
+                  onPointerCancel={onSplitPointerEnd}
+                  onKeyDown={(event) => {
+                    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+                    event.preventDefault();
+                    const delta = event.key === "ArrowLeft" ? 24 : -24;
+                    setSourceWidth((width) => clampSourceWidth(width + delta, splitAvailable()));
+                  }}
+                />
+              <aside
+                className="source-panel"
+                style={{ ["--source-width" as string]: `${sourceWidth}px` }}
+                aria-labelledby="html-source-title"
+              >
                 <div className="source-bar">
                   <h2 id="html-source-title">{text.htmlSource}</h2>
                   <button type="button" onClick={() => void copyHtml()}>
@@ -455,6 +525,7 @@ export function App() {
                 ) : null}
                 <pre tabIndex={0}>{htmlSource}</pre>
               </aside>
+              </>
             ) : null}
           </>
         ) : (
