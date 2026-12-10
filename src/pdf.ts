@@ -1,4 +1,5 @@
-import fontkit, { type Font } from "@pdf-lib/fontkit";
+import fontkit from "@pdf-lib/fontkit/dist/fontkit.es.js";
+import type { Font } from "@pdf-lib/fontkit";
 import { PDFDocument, setCharacterSqueeze, setTextRenderingMode, TextRenderingMode, type PDFFont, type PDFPage } from "pdf-lib";
 
 export type PdfSlice = {
