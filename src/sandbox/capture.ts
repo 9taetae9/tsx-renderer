@@ -104,19 +104,67 @@ function paintBox(context: CanvasRenderingContext2D, x: number, y: number, width
   }
 }
 
+function canvasFont(style: CSSStyleDeclaration): string {
+  return `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+}
+
+function paintPreformatted(context: CanvasRenderingContext2D, node: Text, origin: DOMRect, style: CSSStyleDeclaration) {
+  const raw = node.textContent ?? "";
+  const tab = " ".repeat(Math.max(1, Number.parseInt(style.tabSize, 10) || 4));
+  const lineHeight = Number.parseFloat(style.lineHeight) || Number.parseFloat(style.fontSize) * 1.6 || 20;
+  const parent = node.parentElement;
+  const parentRect = parent?.getBoundingClientRect();
+  const fallbackX = parentRect ? parentRect.left - origin.left + (Number.parseFloat(style.paddingLeft) || 0) : 0;
+  context.font = canvasFont(style);
+  context.fillStyle = style.color;
+  context.textBaseline = "top";
+  context.textAlign = "left";
+  let offset = 0;
+  let lastY: number | null = null;
+  let lastX = fallbackX;
+  for (const line of raw.split("\n")) {
+    const start = Math.min(offset, node.length);
+    const end = Math.min(start + line.length, node.length);
+    const range = document.createRange();
+    range.setStart(node, start);
+    range.setEnd(node, end);
+    const rect = range.getClientRects()[0];
+    let y = parentRect ? parentRect.top - origin.top : 0;
+    let x = lastX;
+    if (rect && rect.height > 0) {
+      y = rect.top - origin.top;
+      x = rect.left - origin.left;
+    } else if (lastY != null) {
+      y = lastY + lineHeight;
+    }
+    const drawn = line.replace(/\t/g, tab);
+    if (drawn) context.fillText(drawn, x, y);
+    lastY = y;
+    lastX = x;
+    offset += line.length + 1;
+  }
+}
+
 function paintText(context: CanvasRenderingContext2D, node: Text, origin: DOMRect) {
   const parent = node.parentElement;
   if (!parent) return;
   const style = getComputedStyle(parent);
   if (style.display === "none" || style.visibility === "hidden") return;
-  const raw = node.textContent ?? "";
-  const text = style.whiteSpace.startsWith("pre") ? raw.replace(/\n$/, "") : raw.replace(/\s+/g, " ").trim();
+  if (style.whiteSpace.startsWith("pre")) {
+    paintPreformatted(context, node, origin, style);
+    return;
+  }
+  const text = (node.textContent ?? "").replace(/\s+/g, " ").trim();
   if (!text) return;
   const range = document.createRange();
   range.selectNodeContents(node);
-  const rects = [...range.getClientRects()].filter((rect) => rect.width > 0 && rect.height > 0);
+  const rects = [...range.getClientRects()].filter((rect, index, list) => {
+    if (rect.width <= 0 || rect.height <= 0) return false;
+    const previous = list[index - 1];
+    return !previous || Math.abs(previous.top - rect.top) > 1;
+  });
   if (rects.length === 0) return;
-  context.font = style.font;
+  context.font = canvasFont(style);
   context.fillStyle = style.color;
   context.textBaseline = "top";
   context.textAlign = "left";
@@ -132,7 +180,6 @@ function paintText(context: CanvasRenderingContext2D, node: Text, origin: DOMRec
       rest = "";
       return;
     }
-    let cut = rest.length;
     let low = 0;
     let high = rest.length;
     while (low < high) {
@@ -140,7 +187,7 @@ function paintText(context: CanvasRenderingContext2D, node: Text, origin: DOMRec
       if (context.measureText(rest.slice(0, mid)).width <= rect.width + 2) low = mid;
       else high = mid - 1;
     }
-    cut = low || 1;
+    let cut = low || 1;
     const space = rest.lastIndexOf(" ", cut);
     if (space > 0) cut = space;
     context.fillText(rest.slice(0, cut).trimEnd(), rect.left - origin.left, rect.top - origin.top);
@@ -167,6 +214,11 @@ function paintNode(
     context.save();
     if (Number.isFinite(opacity) && opacity < 1) context.globalAlpha *= opacity;
     paintBox(context, rect.left - origin.left, rect.top - origin.top, rect.width, rect.height, style);
+    if (style.overflowX !== "visible" || style.overflowY !== "visible") {
+      context.beginPath();
+      context.rect(rect.left - origin.left, rect.top - origin.top, rect.width, rect.height);
+      context.clip();
+    }
     if (node instanceof HTMLImageElement) {
       const src = node.currentSrc || node.src;
       if (src.startsWith("data:") || src.startsWith("blob:")) {
@@ -190,8 +242,10 @@ export async function capturePreview(): Promise<CapturedSlice[]> {
   if (document.fonts?.ready) await document.fonts.ready;
 
   const origin = root.getBoundingClientRect();
-  const width = Math.ceil(Math.max(root.scrollWidth, origin.width, 1));
-  const height = Math.ceil(Math.max(root.scrollHeight, origin.height, 1));
+  const width = Math.ceil(Math.max(root.scrollWidth, origin.width, document.documentElement.scrollWidth, 1));
+  const height = Math.ceil(
+    Math.max(root.scrollHeight, origin.height, document.documentElement.scrollHeight, document.body.scrollHeight, 1),
+  );
   const bodyStyle = getComputedStyle(document.body);
   const background = bodyStyle.backgroundColor && bodyStyle.backgroundColor !== "rgba(0, 0, 0, 0)" ? bodyStyle.backgroundColor : "#ffffff";
   const images = new Map<Element, HTMLImageElement>();
