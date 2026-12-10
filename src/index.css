@@ -130,6 +130,13 @@ button:disabled:hover {
   font-size: 13px;
 }
 
+.pdf-error {
+  margin: 0;
+  padding: 8px 24px 0;
+  color: var(--danger);
+  font-size: 13px;
+}
+
 .toolbar {
   display: flex;
   gap: 8px;

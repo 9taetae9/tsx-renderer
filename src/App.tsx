@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { compileCanvas } from "./compile";
-import { buildInteractiveHtml, CANVAS_DOCUMENT_STYLE, downloadHtmlFile, htmlDownloadName } from "./export-html";
+import { buildInteractiveHtml, CANVAS_DOCUMENT_STYLE, downloadHtmlFile, htmlDownloadName, pdfDownloadName } from "./export-html";
+import { buildImagePdf, downloadPdfFile, type PdfSlice } from "./pdf";
 import { formatHtmlSource } from "./format-html";
 import { GuideBody } from "./guide";
 import { highlightHtml } from "./highlight-html";
@@ -118,6 +119,9 @@ export function App() {
   const [resizing, setResizing] = useState(false);
   const [copyState, setCopyState] = useState<"copied" | "error" | null>(null);
   const [lineNumbersHidden, setLineNumbersHidden] = useState(readLineNumbersHidden);
+  const [previewReady, setPreviewReady] = useState(false);
+  const [pdfBusy, setPdfBusy] = useState(false);
+  const [pdfError, setPdfError] = useState<string | null>(null);
   const [stateRevision, setStateRevision] = useState(0);
   const [locale, setLocale] = useState<Locale>(readLocale);
   const guideRef = useRef<HTMLDialogElement>(null);
@@ -134,6 +138,12 @@ export function App() {
   const copyTimer = useRef<number | null>(null);
   const stageRef = useRef<HTMLElement>(null);
   const splitDrag = useRef<{ pointerId: number; startX: number; startWidth: number } | null>(null);
+  const pdfRequest = useRef(0);
+  const pdfWait = useRef<{
+    id: number;
+    resolve: (slices: PdfSlice[]) => void;
+    reject: (error: Error) => void;
+  } | null>(null);
   const text = copy[locale];
   frameRef.current = frame;
   themeRef.current = themeKind;
@@ -186,6 +196,8 @@ export function App() {
         key?: string;
         value?: unknown;
         action?: CanvasAction;
+        id?: number;
+        slices?: { jpeg?: ArrayBuffer; width?: number; height?: number }[];
       };
       if (!data || typeof data !== "object") return;
       if (data.type === "ready") {
@@ -215,6 +227,23 @@ export function App() {
       }
       if (data.type === "rendered") {
         setRuntimeError(null);
+        setPreviewReady(true);
+        return;
+      }
+      if (data.type === "capture-pdf-result" || data.type === "capture-pdf-error") {
+        const pending = pdfWait.current;
+        if (!pending || pending.id !== data.id) return;
+        pdfWait.current = null;
+        if (data.type === "capture-pdf-error") {
+          pending.reject(new Error("capture"));
+          return;
+        }
+        const slices = (data.slices ?? []).flatMap((slice) => {
+          if (!(slice.jpeg instanceof ArrayBuffer) || !slice.width || !slice.height) return [];
+          return [{ jpeg: new Uint8Array(slice.jpeg), pixelWidth: slice.width, pixelHeight: slice.height }];
+        });
+        if (slices.length === 0) pending.reject(new Error("capture"));
+        else pending.resolve(slices);
         return;
       }
       if (data.type === "state" && data.filename && data.key) {
@@ -241,6 +270,8 @@ export function App() {
       setCompileError(null);
       setRuntimeError(null);
       postedKey.current = null;
+      setPreviewReady(false);
+      setPdfError(null);
       setFrame({ key: nextKey.current++, code, filename: name });
     } catch (error) {
       if (requestId !== requestRef.current) return;
@@ -295,6 +326,55 @@ export function App() {
       state: readState(frame.filename),
     });
     downloadHtmlFile(htmlDownloadName(frame.filename), html);
+  }
+
+  function cancelPdf() {
+    pdfRequest.current += 1;
+    const pending = pdfWait.current;
+    pdfWait.current = null;
+    pending?.reject(new Error("cancelled"));
+    setPdfBusy(false);
+  }
+
+  async function savePdf() {
+    if (!frame || !boot || error || pdfBusy || !previewReady) return;
+    const target = iframeRef.current?.contentWindow;
+    if (!target) {
+      setPdfError(text.savePdfError);
+      return;
+    }
+    const id = ++pdfRequest.current;
+    setPdfBusy(true);
+    setPdfError(null);
+    try {
+      const slices = await new Promise<PdfSlice[]>((resolve, reject) => {
+        const timer = window.setTimeout(() => {
+          if (pdfWait.current?.id !== id) return;
+          pdfWait.current = null;
+          reject(new Error("timeout"));
+        }, 20000);
+        pdfWait.current = {
+          id,
+          resolve: (value) => {
+            window.clearTimeout(timer);
+            resolve(value);
+          },
+          reject: (reason) => {
+            window.clearTimeout(timer);
+            reject(reason);
+          },
+        };
+        target.postMessage({ type: "capture-pdf", id }, "*");
+      });
+      if (pdfRequest.current !== id) return;
+      downloadPdfFile(pdfDownloadName(frame.filename), buildImagePdf(slices));
+    } catch (reason) {
+      if (pdfRequest.current === id && !(reason instanceof Error && reason.message === "cancelled")) {
+        setPdfError(text.savePdfError);
+      }
+    } finally {
+      if (pdfRequest.current === id) setPdfBusy(false);
+    }
   }
 
   function splitAvailable() {
@@ -355,6 +435,9 @@ export function App() {
     setActionNote(null);
     setSourceOpen(false);
     setCopyState(null);
+    setPreviewReady(false);
+    setPdfError(null);
+    cancelPdf();
   }
 
   function readFile(file: File) {
@@ -451,6 +534,14 @@ export function App() {
           >
             {text.saveHtml}
           </button>
+          <button
+            type="button"
+            onClick={() => void savePdf()}
+            disabled={!frame || !boot || Boolean(error) || !previewReady || pdfBusy}
+            title={frame && boot && !error && previewReady ? text.savePdfReady : text.savePdfNeedCanvas}
+          >
+            {text.savePdf}
+          </button>
           <input
             ref={inputRef}
             className="file-input"
@@ -467,6 +558,11 @@ export function App() {
       {filename ? (
         <p className="current">
           {text.currentFile(filename ?? "")}
+        </p>
+      ) : null}
+      {pdfError ? (
+        <p className="pdf-error" role="alert">
+          {pdfError}
         </p>
       ) : null}
       <main

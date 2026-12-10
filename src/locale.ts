@@ -49,6 +49,10 @@ export type Copy = {
   saveHtml: string;
   saveHtmlReady: string;
   saveHtmlNeedCanvas: string;
+  savePdf: string;
+  savePdfReady: string;
+  savePdfNeedCanvas: string;
+  savePdfError: string;
   viewHtml: string;
   hideHtml: string;
   viewHtmlReady: string;
@@ -102,6 +106,10 @@ const en: Copy = {
   saveHtml: "Save HTML",
   saveHtmlReady: "Save an HTML file that stays interactive",
   saveHtmlNeedCanvas: "Open a canvas before saving",
+  savePdf: "Save PDF",
+  savePdfReady: "Save the rendered preview as a PDF. External images and some styles may be missing.",
+  savePdfNeedCanvas: "Open a canvas before saving a PDF",
+  savePdfError: "Could not save the PDF.",
   viewHtml: "View HTML",
   hideHtml: "Hide HTML",
   viewHtmlReady: "Show the converted HTML on this page",
@@ -176,6 +184,10 @@ const ko: Copy = {
   saveHtml: "HTML 저장",
   saveHtmlReady: "클릭이 되는 HTML 파일로 저장합니다",
   saveHtmlNeedCanvas: "캔버스를 연 뒤 저장할 수 있습니다",
+  savePdf: "PDF 저장",
+  savePdfReady: "렌더된 미리보기를 PDF로 저장합니다. 외부 이미지와 일부 스타일은 빠질 수 있습니다.",
+  savePdfNeedCanvas: "캔버스를 연 뒤 PDF로 저장할 수 있습니다",
+  savePdfError: "PDF를 저장하지 못했습니다.",
   viewHtml: "HTML 보기",
   hideHtml: "HTML 닫기",
   viewHtmlReady: "변환된 HTML을 이 페이지에서 봅니다",

@@ -9,10 +9,17 @@ export const CANVAS_DOCUMENT_STYLE = `
   button, input, select, textarea { font-family: inherit; }
 `;
 
-export function htmlDownloadName(filename: string): string {
+function downloadBase(filename: string): string {
   const trimmed = filename.trim() || "canvas.tsx";
-  const base = trimmed.replace(/\.tsx$/i, "") || "canvas";
-  return `${base}.html`;
+  return trimmed.replace(/\.tsx$/i, "") || "canvas";
+}
+
+export function htmlDownloadName(filename: string): string {
+  return `${downloadBase(filename)}.html`;
+}
+
+export function pdfDownloadName(filename: string): string {
+  return `${downloadBase(filename)}.pdf`;
 }
 
 function escapeText(value: string): string {

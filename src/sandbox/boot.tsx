@@ -10,6 +10,7 @@ import React, {
 import { createRoot } from "react-dom/client";
 import { CanvasRuntimeHost, resolveTheme, type CanvasAction } from "../runtime/host";
 import { canvasSdk } from "../runtime/sdk";
+import { capturePreview } from "./capture";
 
 type RenderMessage = {
   type: "render";
@@ -125,7 +126,6 @@ function SandboxRoot() {
         const exported = factory(React, canvasSdk);
         setNode(renderExported(exported));
         setGeneration(message.generation);
-        parent.postMessage({ type: "rendered" }, "*");
       } catch (error) {
         setNode(null);
         setGeneration(message.generation);
@@ -144,6 +144,10 @@ function SandboxRoot() {
     }
     parent.postMessage({ type: "ready" }, "*");
   }, []);
+
+  useEffect(() => {
+    if (node) parent.postMessage({ type: "rendered" }, "*");
+  }, [node, generation]);
 
   return (
     <CanvasRuntimeHost
@@ -179,8 +183,21 @@ window.addEventListener("unhandledrejection", (event) => {
 });
 window.addEventListener("message", (event) => {
   if (event.source !== parent) return;
-  const data = event.data as { type?: string; themeKind?: string } | null;
+  const data = event.data as { type?: string; themeKind?: string; id?: number } | null;
   if (!data || typeof data !== "object") return;
+  if (data.type === "capture-pdf") {
+    const id = data.id ?? 0;
+    void capturePreview()
+      .then((slices) => {
+        const transfers = slices.map((slice) => slice.jpeg);
+        parent.postMessage({ type: "capture-pdf-result", id, slices }, "*", transfers);
+      })
+      .catch((error: unknown) => {
+        const message = error instanceof Error ? error.message : "capture";
+        parent.postMessage({ type: "capture-pdf-error", id, message }, "*");
+      });
+    return;
+  }
   if (data.type === "ping") {
     parent.postMessage({ type: "ready" }, "*");
     return;
