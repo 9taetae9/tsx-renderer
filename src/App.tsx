@@ -4,7 +4,7 @@ import { buildInteractiveHtml, CANVAS_DOCUMENT_STYLE, downloadHtmlFile, htmlDown
 import { formatHtmlSource } from "./format-html";
 import { GuideBody } from "./guide";
 import { highlightHtml } from "./highlight-html";
-import { copy, readLocale, writeLocale, type Copy, type Locale } from "./locale";
+import { copy, readLineNumbersHidden, readLocale, writeLineNumbersHidden, writeLocale, type Copy, type Locale } from "./locale";
 import sampleEn from "./sample.canvas.tsx?raw";
 import sampleKo from "./sample.ko.canvas.tsx?raw";
 
@@ -117,6 +117,7 @@ export function App() {
   const [sourceWidth, setSourceWidth] = useState(400);
   const [resizing, setResizing] = useState(false);
   const [copyState, setCopyState] = useState<"copied" | "error" | null>(null);
+  const [lineNumbersHidden, setLineNumbersHidden] = useState(readLineNumbersHidden);
   const [stateRevision, setStateRevision] = useState(0);
   const [locale, setLocale] = useState<Locale>(readLocale);
   const guideRef = useRef<HTMLDialogElement>(null);
@@ -249,6 +250,10 @@ export function App() {
       setFrame(null);
     }
   }
+
+  useEffect(() => {
+    writeLineNumbersHidden(lineNumbersHidden);
+  }, [lineNumbersHidden]);
 
   useEffect(() => {
     writeLocale(locale);
@@ -520,9 +525,18 @@ export function App() {
               >
                 <div className="source-bar">
                   <h2 id="html-source-title">{text.htmlSource}</h2>
-                  <button type="button" onClick={() => void copyHtml()}>
-                    {copyState === "copied" ? text.copiedHtml : text.copyHtml}
-                  </button>
+                  <div className="source-actions">
+                    <button
+                      type="button"
+                      aria-pressed={lineNumbersHidden}
+                      onClick={() => setLineNumbersHidden((hidden) => !hidden)}
+                    >
+                      {lineNumbersHidden ? text.showNumber : text.hideNumber}
+                    </button>
+                    <button type="button" onClick={() => void copyHtml()}>
+                      {copyState === "copied" ? text.copiedHtml : text.copyHtml}
+                    </button>
+                  </div>
                 </div>
                 {copyState === "error" ? (
                   <p className="source-error" role="alert">
@@ -530,7 +544,7 @@ export function App() {
                   </p>
                 ) : null}
                 <div
-                  className="source-code"
+                  className={lineNumbersHidden ? "source-code numbers-hidden" : "source-code"}
                   tabIndex={0}
                   dangerouslySetInnerHTML={{ __html: highlightedSource }}
                 />

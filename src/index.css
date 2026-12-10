@@ -264,7 +264,8 @@ button:disabled:hover {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 8px 12px;
   flex: none;
   padding: 10px 12px;
   border-bottom: 1px solid var(--line);
@@ -275,6 +276,13 @@ button:disabled:hover {
   font-size: 14px;
   line-height: 20px;
   font-weight: 600;
+}
+
+.source-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
 }
 
 .source-code {
@@ -292,6 +300,11 @@ button:disabled:hover {
 .source-code ol {
   margin: 0;
   padding: 12px 14px 16px 5.2em;
+}
+
+.source-code.numbers-hidden ol {
+  list-style: none;
+  padding-left: 14px;
 }
 
 .source-code li {
