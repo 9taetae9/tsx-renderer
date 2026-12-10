@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { compileCanvas } from "./compile";
 import { buildInteractiveHtml, CANVAS_DOCUMENT_STYLE, downloadHtmlFile, htmlDownloadName } from "./export-html";
+import { formatHtmlSource } from "./format-html";
 import { GuideBody } from "./guide";
 import { highlightHtml } from "./highlight-html";
 import { copy, readLocale, writeLocale, type Copy, type Locale } from "./locale";
@@ -262,7 +263,7 @@ export function App() {
     void openSource(name, source, current.kind);
   }, [locale]);
 
-  const htmlSource = useMemo(() => {
+  const rawHtml = useMemo(() => {
     if (!sourceOpen || !frame || !boot || compileError || runtimeError) return null;
     return buildInteractiveHtml({
       boot,
@@ -274,7 +275,9 @@ export function App() {
     });
   }, [sourceOpen, frame, boot, compileError, runtimeError, themeKind, locale, stateRevision]);
 
-  const highlightedSource = useMemo(() => (htmlSource ? highlightHtml(htmlSource) : ""), [htmlSource]);
+  const displayHtml = useMemo(() => (rawHtml ? formatHtmlSource(rawHtml) : null), [rawHtml]);
+
+  const highlightedSource = useMemo(() => (displayHtml ? highlightHtml(displayHtml) : ""), [displayHtml]);
 
   function saveHtml() {
     if (!frame || !boot || compileError || runtimeError) return;
@@ -322,9 +325,9 @@ export function App() {
   }
 
   async function copyHtml() {
-    if (!htmlSource) return;
+    if (!displayHtml) return;
     try {
-      await writeClipboard(htmlSource);
+      await writeClipboard(displayHtml);
       setCopyState("copied");
     } catch {
       setCopyState("error");
@@ -465,7 +468,7 @@ export function App() {
         ref={stageRef}
         className={
           frame && boot && !error && !bootError
-            ? `stage stage-preview${htmlSource ? ` stage-split${resizing ? " is-resizing" : ""}` : ""}`
+            ? `stage stage-preview${rawHtml ? ` stage-split${resizing ? " is-resizing" : ""}` : ""}`
             : "stage"
         }
       >
@@ -489,7 +492,7 @@ export function App() {
               srcDoc={srcDoc(boot, locale)}
               onLoad={() => iframeRef.current?.contentWindow?.postMessage({ type: "ping" }, "*")}
             />
-            {htmlSource ? (
+            {rawHtml ? (
               <>
                 <div
                   className="splitter"
