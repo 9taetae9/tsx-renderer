@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointer
 import { compileCanvas } from "./compile";
 import { buildInteractiveHtml, CANVAS_DOCUMENT_STYLE, downloadHtmlFile, htmlDownloadName } from "./export-html";
 import { GuideBody } from "./guide";
+import { highlightHtml } from "./highlight-html";
 import { copy, readLocale, writeLocale, type Copy, type Locale } from "./locale";
 import sampleEn from "./sample.canvas.tsx?raw";
 import sampleKo from "./sample.ko.canvas.tsx?raw";
@@ -273,6 +274,8 @@ export function App() {
     });
   }, [sourceOpen, frame, boot, compileError, runtimeError, themeKind, locale, stateRevision]);
 
+  const highlightedSource = useMemo(() => (htmlSource ? highlightHtml(htmlSource) : ""), [htmlSource]);
+
   function saveHtml() {
     if (!frame || !boot || compileError || runtimeError) return;
     const html = buildInteractiveHtml({
@@ -523,7 +526,11 @@ export function App() {
                     {text.copyHtmlError}
                   </p>
                 ) : null}
-                <pre tabIndex={0}>{htmlSource}</pre>
+                <div
+                  className="source-code"
+                  tabIndex={0}
+                  dangerouslySetInnerHTML={{ __html: highlightedSource }}
+                />
               </aside>
               </>
             ) : null}

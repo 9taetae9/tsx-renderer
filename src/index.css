@@ -8,6 +8,12 @@
   --accent: #141414;
   --danger: #8d1d1d;
   --danger-bg: #fff6f6;
+  --tok-name: #0550ae;
+  --tok-attr: #953800;
+  --tok-string: #0a7a32;
+  --tok-comment: #6e7781;
+  --tok-punct: #24292f;
+  --tok-code: #57606a;
   font-family: "Noto Sans KR", "Apple SD Gothic Neo", ui-sans-serif, system-ui, sans-serif;
   font-size: 14px;
   line-height: 1.45;
@@ -23,6 +29,12 @@
     --accent: #f0f0f0;
     --danger: #ffb4b4;
     --danger-bg: #2a1717;
+    --tok-name: #79b8ff;
+    --tok-attr: #e3b341;
+    --tok-string: #8ddb8c;
+    --tok-comment: #8b949e;
+    --tok-punct: #c9d1d9;
+    --tok-code: #b1bac4;
   }
 }
 
@@ -265,19 +277,61 @@ button:disabled:hover {
   font-weight: 600;
 }
 
-.source-panel pre {
+.source-code {
   flex: 1 1 auto;
   min-height: 0;
   margin: 0;
   overflow: auto;
-  padding: 12px 14px 16px;
   color: var(--text);
   background: var(--surface);
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 12px;
   line-height: 1.5;
+}
+
+.source-code ol {
+  margin: 0;
+  padding: 12px 14px 16px 5.2em;
+}
+
+.source-code li {
+  min-height: 1.5em;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.source-code li::marker {
+  color: var(--muted);
+}
+
+.source-code code {
+  font: inherit;
+  color: inherit;
+}
+
+.tok-name,
+.tok-doctype {
+  color: var(--tok-name);
+}
+
+.tok-attr {
+  color: var(--tok-attr);
+}
+
+.tok-string {
+  color: var(--tok-string);
+}
+
+.tok-comment {
+  color: var(--tok-comment);
+}
+
+.tok-punct {
+  color: var(--tok-punct);
+}
+
+.tok-code {
+  color: var(--tok-code);
 }
 
 .source-error {
