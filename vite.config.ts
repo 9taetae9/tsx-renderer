@@ -63,9 +63,6 @@ function sandboxBoot(): Plugin {
 
 export default defineConfig({
   plugins: [react(), sandboxBoot()],
-  optimizeDeps: {
-    include: ["pdf-lib", "@pdf-lib/fontkit/dist/fontkit.es.js", "pako"],
-  },
   server: {
     host: "127.0.0.1",
     port: 5173,
