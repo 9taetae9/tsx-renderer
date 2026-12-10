@@ -463,6 +463,11 @@ export function App() {
     copyTimer.current = window.setTimeout(() => setCopyState(null), 2000);
   }
 
+  function goHome() {
+    resetCanvas();
+    setGuideOpen(false);
+  }
+
   function resetCanvas() {
     const name = sourceRef.current?.name ?? filename;
     requestRef.current += 1;
@@ -525,7 +530,11 @@ export function App() {
   return (
     <div className="app">
       <header className="top">
-        <h1>{text.title}</h1>
+        <h1>
+          <button type="button" className="brand" onClick={goHome} title={text.home}>
+            {text.title}
+          </button>
+        </h1>
         <div className="toolbar">
           <div className="lang" role="group" aria-label="Language">
             <button type="button" aria-pressed={locale === "en"} onClick={() => setLocale("en")}>

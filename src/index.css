@@ -117,10 +117,25 @@ button:disabled:hover {
 
 .top h1 {
   margin: 0;
+}
+
+.brand {
+  height: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
   font-size: 15px;
   line-height: 20px;
   font-weight: 600;
   letter-spacing: -0.01em;
+}
+
+.brand:hover,
+.brand:focus-visible {
+  background: transparent;
+  text-decoration: underline;
 }
 
 .current,

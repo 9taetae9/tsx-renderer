@@ -42,6 +42,7 @@ export type Copy = {
   pageTitle: string;
   pageDescription: string;
   title: string;
+  home: string;
   subtitle: string;
   guide: string;
   openSample: string;
@@ -98,6 +99,7 @@ const en: Copy = {
   pageDescription:
     "Tsx Viewer previews a .canvas.tsx file or a React component in the browser. The file stays on your device.",
   title: "Tsx Viewer",
+  home: "Back to the start",
   subtitle:
     "The file stays on this device and is not uploaded. Reset the preview, switch languages, view the HTML source, or save an interactive HTML file.",
   guide: "Guide",
@@ -176,6 +178,7 @@ const ko: Copy = {
   pageDescription:
     "Tsx 뷰어는 .canvas.tsx 파일이나 React 컴포넌트를 브라우저에서 미리봅니다. 파일은 이 기기에 남습니다.",
   title: "Tsx 뷰어",
+  home: "처음으로",
   subtitle:
     "선택한 파일은 서버로 전송되지 않고 이 브라우저에 남습니다. 미리보기를 지우거나, 언어를 바꾸고, HTML 소스를 보거나, 클릭이 되는 HTML로 저장할 수 있습니다.",
   guide: "사용 안내",
