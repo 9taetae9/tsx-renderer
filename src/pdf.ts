@@ -1,104 +1,146 @@
+import fontkit, { type Font } from "@pdf-lib/fontkit";
+import { PDFDocument, setCharacterSqueeze, setTextRenderingMode, TextRenderingMode, type PDFFont, type PDFPage } from "pdf-lib";
+
 export type PdfSlice = {
   jpeg: Uint8Array;
   pixelWidth: number;
   pixelHeight: number;
+  offsetY: number;
+  cssWidth: number;
+  cssHeight: number;
+};
+
+export type PdfTextRun = {
+  text: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  fontSize: number;
+  baseline: number;
+  monospace: boolean;
 };
 
 const PAGE_WIDTH = 595.28;
 const PAGE_HEIGHT = 841.89;
 const PAGE_MARGIN = 28;
 
-function textBytes(value: string): Uint8Array {
-  return new TextEncoder().encode(value);
+type FontBytes = {
+  text: Uint8Array;
+  mono: Uint8Array;
+};
+
+let fontBytes: Promise<FontBytes> | null = null;
+
+function fontUrl(file: string): string {
+  const base = import.meta.env.BASE_URL || "/";
+  return `${base.endsWith("/") ? base : `${base}/`}fonts/${file}`;
 }
 
-export function buildImagePdf(pages: PdfSlice[]): Uint8Array {
+async function readFont(file: string): Promise<Uint8Array> {
+  const response = await fetch(fontUrl(file));
+  if (!response.ok) throw new Error("font");
+  return new Uint8Array(await response.arrayBuffer());
+}
+
+function loadFonts(): Promise<FontBytes> {
+  if (!fontBytes) {
+    fontBytes = Promise.all([readFont("IBMPlexSansKR-Regular.ttf"), readFont("IBMPlexMono-Regular.ttf")])
+      .then(([text, mono]) => ({ text, mono }))
+      .catch((error: unknown) => {
+        fontBytes = null;
+        throw error;
+      });
+  }
+  return fontBytes;
+}
+
+function supports(font: Font, text: string): boolean {
+  for (const char of text) {
+    if (char === " " || char === "\t") continue;
+    const glyph = font.glyphForCodePoint(char.codePointAt(0) ?? 0);
+    if (!glyph || glyph.id === 0) return false;
+  }
+  return true;
+}
+
+function drawable(font: Font, text: string): string {
+  let result = "";
+  for (const char of text) {
+    if (char === "\u0000" || char === "\n" || char === "\r" || char === "\f" || char === "\v") continue;
+    const glyph = font.glyphForCodePoint(char.codePointAt(0) ?? 0);
+    if (!glyph || glyph.id === 0) continue;
+    result += char;
+  }
+  return result;
+}
+
+function drawRun(page: PDFPage, run: PdfTextRun, drawn: string, font: PDFFont, scale: number, offsetY: number) {
+  const size = Math.max(1, run.fontSize * scale);
+  const natural = font.widthOfTextAtSize(drawn, size);
+  const target = run.width * scale;
+  let squeeze = 100;
+  if (natural > 1 && target > 1) {
+    const next = (target / natural) * 100;
+    if (Number.isFinite(next)) squeeze = Math.min(400, Math.max(25, next));
+  }
+  const x = PAGE_MARGIN + run.x * scale;
+  const y = PAGE_HEIGHT - PAGE_MARGIN - (run.baseline - offsetY) * scale;
+  page.pushOperators(setTextRenderingMode(TextRenderingMode.Invisible), setCharacterSqueeze(squeeze));
+  page.drawText(drawn, { font, size, x, y });
+}
+
+export async function buildImagePdf(pages: PdfSlice[], runs: PdfTextRun[] = [], fonts?: FontBytes): Promise<Uint8Array> {
   if (pages.length === 0) throw new Error("empty");
   for (const page of pages) {
-    if (page.pixelWidth < 1 || page.pixelHeight < 1 || page.jpeg.length < 4) throw new Error("image");
+    if (page.pixelWidth < 1 || page.pixelHeight < 1 || page.jpeg.length < 4 || page.cssWidth < 1 || page.cssHeight < 1) {
+      throw new Error("image");
+    }
   }
 
-  const chunks: Uint8Array[] = [];
-  let length = 0;
-  const push = (data: Uint8Array) => {
-    chunks.push(data);
-    length += data.length;
-  };
-  const offsets: number[] = [];
-  const startObject = (id: number) => {
-    offsets[id] = length;
-    push(textBytes(`${id} 0 obj\n`));
-  };
-  const endObject = () => push(textBytes("\nendobj\n"));
+  const bytes = fonts ?? (await loadFonts());
+  const textFace = fontkit.create(bytes.text);
+  const monoFace = fontkit.create(bytes.mono);
+  const pdf = await PDFDocument.create();
+  pdf.registerFontkit(fontkit);
+  const textFont = await pdf.embedFont(bytes.text, { subset: true, features: { liga: false, calt: false } });
+  const monoFont = await pdf.embedFont(bytes.mono, { subset: true, features: { liga: false, calt: false } });
+  const contentWidth = PAGE_WIDTH - PAGE_MARGIN * 2;
 
-  push(textBytes("%PDF-1.4\n%\u00ff\u00ff\u00ff\u00ff\n"));
+  for (const slice of pages) {
+    const page = pdf.addPage([PAGE_WIDTH, PAGE_HEIGHT]);
+    const scale = contentWidth / slice.cssWidth;
+    const drawHeight = slice.cssHeight * scale;
+    const image = await pdf.embedJpg(slice.jpeg);
+    page.drawImage(image, {
+      x: PAGE_MARGIN,
+      y: PAGE_HEIGHT - PAGE_MARGIN - drawHeight,
+      width: contentWidth,
+      height: drawHeight,
+    });
 
-  const pageIds = pages.map((_, index) => ({
-    page: 3 + index * 3,
-    content: 4 + index * 3,
-    image: 5 + index * 3,
-  }));
-  const maxId = pageIds[pageIds.length - 1].image;
+    const placed = runs
+      .filter((run) => {
+        const mid = run.y + run.height / 2;
+        const end = slice.offsetY + slice.cssHeight;
+        return mid >= slice.offsetY && mid < end;
+      })
+      .sort((a, b) => a.baseline - b.baseline || a.x - b.x);
 
-  startObject(1);
-  push(textBytes("<< /Type /Catalog /Pages 2 0 R >>"));
-  endObject();
-
-  startObject(2);
-  push(textBytes(`<< /Type /Pages /Count ${pages.length} /Kids [${pageIds.map((id) => `${id.page} 0 R`).join(" ")}] >>`));
-  endObject();
-
-  pages.forEach((page, index) => {
-    const id = pageIds[index];
-    const contentWidth = PAGE_WIDTH - PAGE_MARGIN * 2;
-    const scale = contentWidth / page.pixelWidth;
-    const drawWidth = contentWidth;
-    const drawHeight = page.pixelHeight * scale;
-    const x = PAGE_MARGIN;
-    const y = PAGE_HEIGHT - PAGE_MARGIN - drawHeight;
-    const content = `q\n${drawWidth.toFixed(2)} 0 0 ${drawHeight.toFixed(2)} ${x.toFixed(2)} ${y.toFixed(2)} cm\n/Im0 Do\nQ\n`;
-    const contentBytes = textBytes(content);
-
-    startObject(id.page);
-    push(
-      textBytes(
-        `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE_WIDTH} ${PAGE_HEIGHT}] /Contents ${id.content} 0 R /Resources << /XObject << /Im0 ${id.image} 0 R >> >> >>`,
-      ),
-    );
-    endObject();
-
-    startObject(id.content);
-    push(textBytes(`<< /Length ${contentBytes.length} >>\nstream\n`));
-    push(contentBytes);
-    push(textBytes("endstream"));
-    endObject();
-
-    startObject(id.image);
-    push(
-      textBytes(
-        `<< /Type /XObject /Subtype /Image /Width ${page.pixelWidth} /Height ${page.pixelHeight} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${page.jpeg.length} >>\nstream\n`,
-      ),
-    );
-    push(page.jpeg);
-    push(textBytes("\nendstream"));
-    endObject();
-  });
-
-  const xrefAt = length;
-  let xref = `xref\n0 ${maxId + 1}\n0000000000 65535 f \n`;
-  for (let id = 1; id <= maxId; id += 1) {
-    xref += `${String(offsets[id]).padStart(10, "0")} 00000 n \n`;
+    for (const run of placed) {
+      const face = run.monospace && supports(monoFace, run.text) ? monoFace : textFace;
+      const font = face === monoFace ? monoFont : textFont;
+      const drawn = drawable(face, run.text);
+      if (!drawn.trim()) continue;
+      try {
+        drawRun(page, run, drawn, font, scale, slice.offsetY);
+      } catch {
+        continue;
+      }
+    }
   }
-  xref += `trailer\n<< /Size ${maxId + 1} /Root 1 0 R >>\nstartxref\n${xrefAt}\n%%EOF`;
-  push(textBytes(xref));
 
-  const output = new Uint8Array(length);
-  let cursor = 0;
-  for (const chunk of chunks) {
-    output.set(chunk, cursor);
-    cursor += chunk.length;
-  }
-  return output;
+  return pdf.save();
 }
 
 export function downloadPdfFile(filename: string, bytes: Uint8Array) {

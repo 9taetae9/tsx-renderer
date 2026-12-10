@@ -6,7 +6,30 @@ export type CapturedSlice = {
   jpeg: ArrayBuffer;
   width: number;
   height: number;
+  offsetY: number;
+  cssWidth: number;
+  cssHeight: number;
 };
+
+export type CapturedTextRun = {
+  text: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  fontSize: number;
+  baseline: number;
+  monospace: boolean;
+};
+
+export type CaptureResult = {
+  slices: CapturedSlice[];
+  runs: CapturedTextRun[];
+};
+
+let textRuns: CapturedTextRun[] = [];
+let recordingText = false;
+let captureOrigin: DOMRect | null = null;
 
 function canvasToJpeg(canvas: HTMLCanvasElement): Promise<ArrayBuffer> {
   return new Promise((resolve, reject) => {
@@ -108,6 +131,60 @@ function canvasFont(style: CSSStyleDeclaration): string {
   return `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
 }
 
+function clippedAway(element: Element, x: number, y: number, width: number, height: number, origin: DOMRect): boolean {
+  let current: Element | null = element;
+  while (current) {
+    if (current === document.body || current === document.documentElement) {
+      current = current.parentElement;
+      continue;
+    }
+    const style = getComputedStyle(current);
+    if (style.overflowX !== "visible" || style.overflowY !== "visible") {
+      const rect = current.getBoundingClientRect();
+      const left = rect.left - origin.left;
+      const top = rect.top - origin.top;
+      const right = left + rect.width;
+      const bottom = top + rect.height;
+      const overlaps = x < right && x + width > left && y < bottom && y + height > top;
+      if (!overlaps) return true;
+    }
+    current = current.parentElement;
+  }
+  return false;
+}
+
+function rememberText(
+  context: CanvasRenderingContext2D,
+  element: Element,
+  text: string,
+  x: number,
+  y: number,
+  height: number,
+  style: CSSStyleDeclaration,
+  monospace: boolean,
+) {
+  if (!recordingText || !captureOrigin || !text.trim()) return;
+  const fontSize = Number.parseFloat(style.fontSize);
+  if (!Number.isFinite(fontSize) || fontSize <= 0) return;
+  const metrics = context.measureText(text);
+  const width = metrics.width;
+  if (!Number.isFinite(width) || width <= 0) return;
+  const boxHeight = height > 0 ? height : fontSize;
+  if (clippedAway(element, x, y, width, boxHeight, captureOrigin)) return;
+  const alphabetic = metrics.alphabeticBaseline;
+  const shift = Number.isFinite(alphabetic) && alphabetic !== 0 ? -alphabetic : fontSize * 0.8;
+  textRuns.push({
+    text,
+    x,
+    y,
+    width,
+    height: boxHeight,
+    fontSize,
+    baseline: y + shift,
+    monospace,
+  });
+}
+
 function insideClosedDetails(element: Element): boolean {
   for (let current: Element | null = element; current; current = current.parentElement) {
     if (!(current instanceof HTMLDetailsElement) || current.open) continue;
@@ -158,7 +235,10 @@ function paintPreformatted(context: CanvasRenderingContext2D, node: Text, origin
       continue;
     }
     const drawn = line.replace(/\t/g, tab);
-    if (drawn) context.fillText(drawn, x, y);
+    if (drawn && parent) {
+      context.fillText(drawn, x, y);
+      rememberText(context, parent, drawn, x, y, lineHeight, style, true);
+    }
     lastY = y;
     lastX = x;
     offset += line.length + 1;
@@ -189,14 +269,21 @@ function paintText(context: CanvasRenderingContext2D, node: Text, origin: DOMRec
   context.textBaseline = "top";
   context.textAlign = "left";
   if (rects.length === 1) {
-    context.fillText(text, rects[0].left - origin.left, rects[0].top - origin.top);
+    const x = rects[0].left - origin.left;
+    const y = rects[0].top - origin.top;
+    context.fillText(text, x, y);
+    rememberText(context, parent, text, x, y, rects[0].height, style, false);
     return;
   }
   let rest = text;
   rects.forEach((rect, index) => {
     if (!rest) return;
     if (index === rects.length - 1) {
-      context.fillText(rest.trimStart(), rect.left - origin.left, rect.top - origin.top);
+      const drawn = rest.trimStart();
+      const x = rect.left - origin.left;
+      const y = rect.top - origin.top;
+      context.fillText(drawn, x, y);
+      rememberText(context, parent, drawn, x, y, rect.height, style, false);
       rest = "";
       return;
     }
@@ -210,7 +297,11 @@ function paintText(context: CanvasRenderingContext2D, node: Text, origin: DOMRec
     let cut = low || 1;
     const space = rest.lastIndexOf(" ", cut);
     if (space > 0) cut = space;
-    context.fillText(rest.slice(0, cut).trimEnd(), rect.left - origin.left, rect.top - origin.top);
+    const drawn = rest.slice(0, cut).trimEnd();
+    const x = rect.left - origin.left;
+    const y = rect.top - origin.top;
+    context.fillText(drawn, x, y);
+    rememberText(context, parent, drawn, x, y, rect.height, style, false);
     rest = rest.slice(cut).trimStart();
   });
 }
@@ -256,10 +347,12 @@ function paintNode(
   }
 }
 
-export async function capturePreview(): Promise<CapturedSlice[]> {
+export async function capturePreview(): Promise<CaptureResult> {
   const root = document.getElementById("root");
   if (!root || root.childElementCount === 0) throw new Error("empty");
   if (document.fonts?.ready) await document.fonts.ready;
+  textRuns = [];
+  recordingText = false;
 
   const origin = root.getBoundingClientRect();
   const width = Math.ceil(Math.max(root.scrollWidth, origin.width, document.documentElement.scrollWidth, 1));
@@ -293,10 +386,16 @@ export async function capturePreview(): Promise<CapturedSlice[]> {
     context.setTransform(ratio, 0, 0, ratio, 0, -offsetY * ratio);
     context.fillStyle = background;
     context.fillRect(0, offsetY, width, sliceHeight);
+    captureOrigin = origin;
+    recordingText = slices.length === 0;
     paintNode(context, root, origin, images);
+    recordingText = false;
     const jpeg = await canvasToJpeg(canvas);
-    slices.push({ jpeg, width: pixelWidth, height: pixelHeight });
+    slices.push({ jpeg, width: pixelWidth, height: pixelHeight, offsetY, cssWidth: width, cssHeight: sliceHeight });
   }
 
-  return slices;
+  const runs = textRuns;
+  textRuns = [];
+  captureOrigin = null;
+  return { slices, runs };
 }

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { compileCanvas } from "./compile";
 import { buildInteractiveHtml, CANVAS_DOCUMENT_STYLE, downloadHtmlFile, htmlDownloadName, pdfDownloadName } from "./export-html";
-import { buildImagePdf, downloadPdfFile, type PdfSlice } from "./pdf";
+import type { PdfSlice, PdfTextRun } from "./pdf";
 import { formatHtmlSource } from "./format-html";
 import { GuideBody } from "./guide";
 import { highlightHtml } from "./highlight-html";
@@ -141,7 +141,7 @@ export function App() {
   const pdfRequest = useRef(0);
   const pdfWait = useRef<{
     id: number;
-    resolve: (slices: PdfSlice[]) => void;
+    resolve: (capture: { slices: PdfSlice[]; runs: PdfTextRun[] }) => void;
     reject: (error: Error) => void;
   } | null>(null);
   const text = copy[locale];
@@ -197,7 +197,24 @@ export function App() {
         value?: unknown;
         action?: CanvasAction;
         id?: number;
-        slices?: { jpeg?: ArrayBuffer; width?: number; height?: number }[];
+        slices?: {
+          jpeg?: ArrayBuffer;
+          width?: number;
+          height?: number;
+          offsetY?: number;
+          cssWidth?: number;
+          cssHeight?: number;
+        }[];
+        runs?: {
+          text?: string;
+          x?: number;
+          y?: number;
+          width?: number;
+          height?: number;
+          fontSize?: number;
+          baseline?: number;
+          monospace?: boolean;
+        }[];
       };
       if (!data || typeof data !== "object") return;
       if (data.type === "ready") {
@@ -239,11 +256,35 @@ export function App() {
           return;
         }
         const slices = (data.slices ?? []).flatMap((slice) => {
-          if (!(slice.jpeg instanceof ArrayBuffer) || !slice.width || !slice.height) return [];
-          return [{ jpeg: new Uint8Array(slice.jpeg), pixelWidth: slice.width, pixelHeight: slice.height }];
+          if (!(slice.jpeg instanceof ArrayBuffer) || !slice.width || !slice.height || !slice.cssWidth || !slice.cssHeight) return [];
+          return [
+            {
+              jpeg: new Uint8Array(slice.jpeg),
+              pixelWidth: slice.width,
+              pixelHeight: slice.height,
+              offsetY: slice.offsetY ?? 0,
+              cssWidth: slice.cssWidth,
+              cssHeight: slice.cssHeight,
+            },
+          ];
+        });
+        const runs = (data.runs ?? []).flatMap((run) => {
+          if (!run.text || !run.width || !run.fontSize || !Number.isFinite(run.x) || !Number.isFinite(run.y)) return [];
+          return [
+            {
+              text: run.text,
+              x: run.x ?? 0,
+              y: run.y ?? 0,
+              width: run.width,
+              height: run.height ?? run.fontSize,
+              fontSize: run.fontSize,
+              baseline: run.baseline ?? (run.y ?? 0) + run.fontSize * 0.8,
+              monospace: Boolean(run.monospace),
+            },
+          ];
         });
         if (slices.length === 0) pending.reject(new Error("capture"));
-        else pending.resolve(slices);
+        else pending.resolve({ slices, runs });
         return;
       }
       if (data.type === "state" && data.filename && data.key) {
@@ -347,7 +388,7 @@ export function App() {
     setPdfBusy(true);
     setPdfError(null);
     try {
-      const slices = await new Promise<PdfSlice[]>((resolve, reject) => {
+      const capture = await new Promise<{ slices: PdfSlice[]; runs: PdfTextRun[] }>((resolve, reject) => {
         const timer = window.setTimeout(() => {
           if (pdfWait.current?.id !== id) return;
           pdfWait.current = null;
@@ -367,7 +408,8 @@ export function App() {
         target.postMessage({ type: "capture-pdf", id }, "*");
       });
       if (pdfRequest.current !== id) return;
-      downloadPdfFile(pdfDownloadName(frame.filename), buildImagePdf(slices));
+      const { buildImagePdf, downloadPdfFile } = await import("./pdf");
+      downloadPdfFile(pdfDownloadName(frame.filename), await buildImagePdf(capture.slices, capture.runs));
     } catch (reason) {
       if (pdfRequest.current === id && !(reason instanceof Error && reason.message === "cancelled")) {
         setPdfError(text.savePdfError);

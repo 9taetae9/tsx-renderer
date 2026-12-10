@@ -188,9 +188,9 @@ window.addEventListener("message", (event) => {
   if (data.type === "capture-pdf") {
     const id = data.id ?? 0;
     void capturePreview()
-      .then((slices) => {
-        const transfers = slices.map((slice) => slice.jpeg);
-        parent.postMessage({ type: "capture-pdf-result", id, slices }, "*", transfers);
+      .then((capture) => {
+        const transfers = capture.slices.map((slice) => slice.jpeg);
+        parent.postMessage({ type: "capture-pdf-result", id, slices: capture.slices, runs: capture.runs }, "*", transfers);
       })
       .catch((error: unknown) => {
         const message = error instanceof Error ? error.message : "capture";
